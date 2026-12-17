@@ -95,7 +95,7 @@ label.d.datafield{font-size:13px;background:var(--vd);color:#fff;padding:7px 11p
 .nota{font-size:12px;color:var(--cinza);line-height:1.4;margin-top:4px}
 
 /* Campanhas */
-.tb th{background:none;font-weight:700;padding:4px 3px}
+.tb th{background:none;color:var(--vd);font-weight:700;padding:4px 3px}
 .tb td{padding:5px 3px}
 .cpa .tag{display:inline-block;background:#EAF1EC;color:#245D50;font-weight:700;font-size:11.5px;padding:3px 8px;border-radius:8px;white-space:nowrap}
 .cpa .tag[data-faixa="-1"]{background:#F3E9DF;color:#512F2E}
