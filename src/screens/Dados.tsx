@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { db } from '../db'
 import { ir, useLive } from '../hooks'
+import { APK, guardarNoCelular, NOME_PASTA, NOME_PASTA_BACKUP } from '../nativo'
 import { Cabecalho, Folha, Interruptor } from '../ui'
 import { calcVenda, fmtData } from '../lib'
 import {
@@ -16,13 +17,21 @@ function useCfg() {
 /** Botões para entregar um arquivo gerado: compartilhar, abrir e baixar. */
 export function EntregaArquivo({ blob, nome, tipo, aoConcluir }: { blob: Blob; nome: string; tipo: string; aoConcluir?: (modo: 'compartilhado' | 'baixado') => void }) {
   const [url, setUrl] = useState('')
+  const [guardou, setGuardou] = useState('')
+  const baixar = async () => {
+    if (APK) {
+      try { await guardarNoCelular(blob, nome); setGuardou('Guardado em ' + NOME_PASTA) } catch (e) { return setGuardou('Não consegui guardar: ' + (e as Error).message) }
+    } else { const a = document.createElement('a'); a.href = url; a.download = nome; a.click() }
+    aoConcluir?.('baixado')
+  }
   useEffect(() => { const u = URL.createObjectURL(blob); setUrl(u); return () => URL.revokeObjectURL(u) }, [blob])
   const arq = () => new File([blob], nome, { type: tipo })
   const pode = typeof navigator.canShare === 'function' && navigator.canShare({ files: [arq()] })
   return (
     <>
       {pode && <button class="btn2" onClick={async () => { try { await navigator.share({ files: [arq()], title: nome }); aoConcluir?.('compartilhado') } catch { /* cancelado */ } }}>Compartilhar (Drive, WhatsApp…)</button>}
-      <button class="btn2" onClick={() => { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); aoConcluir?.('baixado') }}>Baixar no aparelho</button>
+      <button class="btn2" onClick={baixar}>{APK ? 'Guardar no celular' : 'Baixar no aparelho'}</button>
+      {guardou && <p class="nota">{guardou}</p>}
     </>
   )
 }
@@ -84,7 +93,7 @@ export function BackupAuto() {
         <div class="lbl">Horário</div>
         <input class="field" type="time" aria-label="Horário" value={cfg.hora} onInput={(e) => atualiza({ hora: (e.target as HTMLInputElement).value || '20:00' })} />
         <div class="lbl">Pasta no celular</div>
-        {temSeletorDePasta()
+        {APK ? <div class="field">{NOME_PASTA_BACKUP}</div> : temSeletorDePasta()
           ? <button class="field" style="width:100%;text-align:left;display:flex;justify-content:space-between" onClick={trocarPasta}><span>{pasta || 'Nenhuma pasta escolhida'}</span><small style="color:var(--mut)">{pasta ? 'Trocar' : 'Escolher'}</small></button>
           : <div class="aviso">Este navegador não deixa o app escolher uma pasta. O backup será feito pelo botão Compartilhar (Drive, WhatsApp…).</div>}
         <div class="lbl">Guardar os últimos</div>
@@ -93,7 +102,7 @@ export function BackupAuto() {
           {cfg.ultimo && cfg.ultimoModo ? <>Último: {fmtQuando(cfg.ultimo)}{cfg.ultimoLocal ? `, ${cfg.ultimoLocal}` : ''}<br /></> : <>Ainda não há backup feito.<br /></>}
           {prox ? <>Próximo: {fmtQuando(prox.getTime())}</> : <>Backup automático desligado.</>}
         </div>
-        <div class="aviso"><b>Como funciona:</b> o app faz o backup quando você abre depois do horário marcado. Com o app fechado, o Android não deixa um app instalado pela internet rodar sozinho na hora exata.</div>
+        <div class="aviso"><b>Como funciona:</b> o app faz o backup quando você abre depois do horário marcado. {APK ? 'O arquivo fica no próprio celular. De vez em quando, compartilhe um backup no Drive, para não perder tudo se perder o aparelho.' : 'Com o app fechado, o Android não deixa um app instalado pela internet rodar sozinho na hora exata.'}</div>
         {msg && <div class="okb" id="msg-backup">{msg}</div>}
         <button class="btn2" disabled={fazendo} onClick={agoraFazer}>{fazendo ? 'Salvando…' : 'Fazer backup agora na pasta'}</button>
       </div>
@@ -278,7 +287,7 @@ export function AvisoBackup() {
 
   return (
     <>
-      {toast && <div class="okb" id="toast-backup" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:496px;z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.2)">{toast}</div>}
+      {toast && <div class="okb" id="toast-backup" style="position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:496px;z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.2)">{toast}</div>}
       <Folha aberto={!!atrasadoSheet} fechar={() => { setAdiado(Date.now() + 3600000); setAtrasadoSheet(null); setArq(null) }}>
         <h2>Backup atrasado</h2>
         <div class="mut" style="margin:6px 0 10px;line-height:1.45">Estava marcado para {atrasadoSheet ? (atrasadoSheet.freq === 'diario' ? 'todo dia' : DIAS[atrasadoSheet.dia]) : ''}, às {atrasadoSheet?.hora}. {temPasta ? 'O Android pediu para você liberar a pasta de novo. Toque abaixo para salvar agora.' : 'Nenhuma pasta foi escolhida. Compartilhe o arquivo para guardar fora do celular.'}</div>

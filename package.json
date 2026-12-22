@@ -1,7 +1,7 @@
 {
   "name": "vendas-allterra",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,12 +9,20 @@
     "preview": "vite preview --port 4173 --strictPort"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/file-viewer": "^3.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
     "dexie": "^4.4.7",
     "jspdf": "^4.2.1",
     "preact": "^11.3.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@preact/preset-vite": "^2.10.6",
     "puppeteer-core": "^26.3.0",
     "typescript": "^7.0.2",

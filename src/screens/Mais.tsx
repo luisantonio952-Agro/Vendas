@@ -5,6 +5,7 @@ import { Atalho, Cabecalho, Seg } from '../ui'
 import { Icone } from '../icones'
 import { fmtCurto } from '../lib'
 import { DIAS_LONGOS, situacaoBackup, type BackupCfg } from '../backup'
+import { APK } from '../nativo'
 import { aplicarTema, lerTema, type Tema } from '../tema'
 
 const hora = (h: string) => { const [a, b] = h.split(':'); return `${+a}h${b === '00' ? '' : b}` }
@@ -51,7 +52,7 @@ export function Mais() {
         </section>
         <div class="sec">Aparência</div>
         <Seg opcoes={[['claro', 'Claro'], ['noturno', 'Noturno'], ['auto', 'Igual ao celular']] as [Tema, string][]} valor={tema} onChange={(t) => { setTema(t); aplicarTema(t) }} />
-        <p class="nota" style="margin-top:16px">{protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.1.0.</p>
+        <p class="nota" style="margin-top:16px">{APK || protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.2.0.</p>
       </div>
     </>
   )

@@ -2,11 +2,15 @@ import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
+  build: { outDir: mode === 'apk' ? 'dist-apk' : 'dist' },
   plugins: [
     preact(),
+    // No aplicativo Android a tela vai até as bordas; no site isso cortava o menu.
+    mode === 'apk' && { name: 'tela-cheia', transformIndexHtml: (h: string) => h.replace('initial-scale=1,', 'initial-scale=1, viewport-fit=cover,') },
     VitePWA({
+      disable: mode === 'apk',
       registerType: 'prompt',
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
@@ -29,4 +33,4 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'], navigateFallback: 'index.html' },
     }),
   ],
-})
+}))

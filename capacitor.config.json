@@ -1,0 +1,11 @@
+{
+  "appId": "br.app.vendas.campo",
+  "appName": "Vendas",
+  "webDir": "dist-apk",
+  "backgroundColor": "#163C35",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" },
+    "App": { "disableBackButtonHandler": false },
+    "LocalNotifications": { "smallIcon": "ic_aviso", "iconColor": "#245D50" }
+  }
+}

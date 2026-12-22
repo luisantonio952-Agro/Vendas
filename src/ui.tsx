@@ -4,11 +4,12 @@ import { ir, voltar } from './hooks'
 import { fmtDiaMes, hoje } from './lib'
 import { Icone, type NomeIcone } from './icones'
 import { noturno } from './tema'
+import { APK, corDasBarras } from './nativo'
 
 /** Pinta a barra de cima do Android com a cor do topo da tela. */
 export function useCorDoTopo(escuro: boolean) {
   useEffect(() => {
-    const pintar = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? (noturno() ? '#081512' : '#12342D') : noturno() ? '#0E1F1B' : '#F6F3EE')
+    const pintar = () => APK ? void corDasBarras(escuro, noturno()).catch(() => {}) : document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? (noturno() ? '#081512' : '#12342D') : noturno() ? '#0E1F1B' : '#F6F3EE')
     pintar()
     window.addEventListener('tema', pintar)
     return () => window.removeEventListener('tema', pintar)
