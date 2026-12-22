@@ -21,7 +21,7 @@ function AvisoSemanal() {
     <div class="card" id="aviso-semanal">
       <Interruptor rotulo="Me avisar toda segunda" ligado={cfg.ligado} onChange={(v) => mudar({ ...cfg, ligado: v })} />
       {cfg.ligado && <input class="field" style="background:var(--bg)" type="time" aria-label="Horário do aviso" value={cfg.hora} onChange={(e) => mudar({ ...cfg, hora: (e.target as HTMLInputElement).value || '07:00' })} />}
-      <p class="nota">{negado ? 'O Android não deixou o app avisar. Libere em Configurações, Apps, Vendas, Notificações.' : 'O aviso chega mesmo com o app fechado e pode atrasar alguns minutos.'}</p>
+      <p class="nota">{negado ? 'O Android não deixou o app avisar. Libere em Configurações, Apps, Vendas, Notificações.' : 'O aviso chega mesmo com o app fechado e pode atrasar até uma hora.'}</p>
     </div>
   )
 }

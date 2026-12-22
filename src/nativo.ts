@@ -50,7 +50,7 @@ export async function agendarResumo(ligado: boolean, hora: string, pedir: boolea
   if (p !== 'granted' && pedir) p = (await N.requestPermissions()).display
   if (p !== 'granted') return false
   const [h, m] = hora.split(':').map(Number)
-  await N.schedule({ notifications: [{ id: ID_RESUMO, title: 'Seu resumo da semana está pronto', body: 'Veja como foi a semana passada e o que fazer nesta.', smallIcon: 'ic_aviso', iconColor: '#245D50', schedule: { on: { weekday: 2, hour: h || 0, minute: m || 0 }, allowWhileIdle: true } }] })
+  await N.schedule({ notifications: [{ id: ID_RESUMO, title: 'Seu resumo da semana está pronto', body: 'Veja como foi a semana passada e o que fazer nesta.', smallIcon: 'ic_aviso', isExactNotification: false, iconColor: '#245D50', schedule: { on: { weekday: 2, hour: h || 0, minute: m || 0 }, allowWhileIdle: true } }] })
   return true
 }
 

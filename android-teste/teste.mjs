@@ -62,13 +62,13 @@ await toque('button', 'Compartilhar'); await sleep(3000); ok(/chooser|resolver/i
 await toque('button', 'Abrir para ver'); await sleep(3500); console.log('abrir PDF ->', topo().slice(0, 200)); foto('08-abrir-pdf'); ok(!topo().includes(ID + '/') || (await txt()).includes('leitor de PDF'), 'PDF: abre no leitor ou avisa', topo()); while (!topo().includes(ID + '/')) await voltar()
 await rota('mais/backup-auto'); ok((await txt()).includes('Documentos/Vendas/Backup'), 'pasta fixa do backup'); await toque('button', 'Fazer backup agora na pasta'); await sleep(1500); foto('09-backup')
 ls = sh('ls /sdcard/Documents/Vendas/Backup'); ok(/Backup Vendas.*\.json/.test(ls), 'backup gravado', ls + await txt())
-await rota('mais/campanhas/1'); await toque('#btn-card'); await sleep(2000); await toque('.sheet .seg button', 'Em pé'); await sleep(1500); foto('10-card'); await toque('.sheet button', 'Compartilhar'); await sleep(3000); ok(/chooser|resolver/i.test(topo()), 'card: abre o compartilhar', topo()); while (!topo().includes(ID + '/')) await voltar()
+await rota('mais/campanhas/1'); await toque('#btn-card'); for (let i = 0; i < 20 && !(await js(`return !!document.querySelector('#card-img')`)); i++) await sleep(500); foto('10a-card'); await toque('.sheet .seg button', 'Em pé'); await sleep(1500); foto('10-card'); await toque('.sheet button', 'Compartilhar'); await sleep(3000); ok(/chooser|resolver/i.test(topo()), 'card: abre o compartilhar', topo()); while (!topo().includes(ID + '/')) await voltar()
 if (await js(`return !!document.querySelector('.dim')`)) await voltar()
 
 // ---- resumo: WhatsApp e aviso de segunda
 sh(`pm grant ${ID} android.permission.POST_NOTIFICATIONS`); await rota('mais/resumo'); await toque('#aviso-semanal .tog'); await sleep(1200); foto('11-resumo'); await js(`document.querySelector('#aviso-semanal').scrollIntoView({block:'center'})`); await sleep(300); foto('12-aviso'); ok(await js(`return document.querySelector('#aviso-semanal .tog').getAttribute('aria-checked')==='true'`), 'aviso ligado', await txt())
-ok(sh('dumpsys alarm').includes(ID), 'aviso agendado no Android')
-await toque('#enviar-resumo'); await sleep(4000); const ab = sh('dumpsys activity activities'); console.log('WhatsApp ->', topo().slice(0, 200)); ok(/wa\.me|whatsapp/i.test(ab), 'link do WhatsApp sai do app', topo()); foto('13-whatsapp')
+ok(topo().includes(ID + '/'), 'não abre tela de permissão extra', topo()); ok(sh('dumpsys alarm').includes(ID), 'aviso agendado no Android')
+await js(`const i=document.querySelector('#meu-zap');i.value='11900000000';i.dispatchEvent(new Event('input',{bubbles:true}))`); await sleep(400); await toque('#enviar-resumo'); await sleep(4000); const ab = adb('logcat', '-d', '-t', '800', 'ActivityTaskManager:I', '*:S'); console.log('WhatsApp ->', topo().slice(0, 200)); ok(/wa\.me|whatsapp/i.test(ab), 'link do WhatsApp sai do app', topo()); foto('13-whatsapp')
 sh(`am start -n ${ID}/.MainActivity`); await sleep(1500); ok(await js('return location.hash') === '#/mais/resumo', 'app continua onde estava')
 ok(erros.length === 0, 'sem erros no app', erros)
 // fecha o app e adianta o relógio até segunda, 7h
