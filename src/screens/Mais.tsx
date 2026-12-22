@@ -52,7 +52,7 @@ export function Mais() {
         </section>
         <div class="sec">Aparência</div>
         <Seg opcoes={[['claro', 'Claro'], ['noturno', 'Noturno'], ['auto', 'Igual ao celular']] as [Tema, string][]} valor={tema} onChange={(t) => { setTema(t); aplicarTema(t) }} />
-        <p class="nota" style="margin-top:16px">{APK || protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.2.0.</p>
+        <p class="nota" style="margin-top:16px">{APK || protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.2.1.</p>
       </div>
     </>
   )
