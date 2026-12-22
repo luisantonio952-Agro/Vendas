@@ -1,0 +1,61 @@
+Android 15 WebView Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219)
+tela {"topo":"0px","base":"0px","alt":842,"tela":915,"nav":842.2857131958008,"sw":0}
+ok     menu dentro da tela 
+ok     abre o seletor de arquivos 
+ok     tocar button Restaurar este backup 
+ok     tocar button Sim, restaurar 
+ok     restaura o backup 
+teclado {"salvar":574.0952453613281,"alt":574,"vv":574.09521484375,"tela":915} true
+ok     Salvar fica acima do teclado 
+ok     tocar #produto  
+ok     folha aberta 
+ok     voltar fecha a folha 
+ok     voltar sai da tela 
+ok     tocar button Gerar PDF 
+ok     tocar button Guardar no celular 
+ok     PDF guardado em Documentos/Vendas 
+ok     tocar button Compartilhar 
+ok     PDF: abre o compartilhar 
+ok     tocar button Abrir para ver 
+abrir PDF -> topResumedActivity=ActivityRecord{7d57bb1 u0 com.google.android.apps.docs/com.google.android.apps.viewer.PdfViewerActivity t8} ResumedActivity: ActivityRecord{7d57bb1 u0 com.google.android.apps.docs/c
+ok     PDF: abre no leitor ou avisa 
+ok     pasta fixa do backup 
+ok     tocar button Fazer backup agora na pasta 
+ok     backup gravado 
+peças do card fontes ok 4 | svg ok 47 | png 30984 133
+ok     tocar #btn-card  
+card pronto em 2935 ms; botão:   Card
+ok     tocar .sheet .seg button Em pé 
+ok     tocar .sheet button Compartilhar 
+ok     card: abre o compartilhar 
+ok     tocar #aviso-semanal .tog  
+ok     aviso ligado 
+ok     não abre tela de permissão extra 
+ok     aviso agendado no Android 
+ok     tocar #enviar-resumo  
+WhatsApp -> topResumedActivity=ActivityRecord{a8b423e u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t9} ResumedActivity: ActivityRecord{a8b423e u0 com.android.chrome/org.chromium.chr
+ok     link do WhatsApp sai do app 
+ok     app continua onde estava 
+ok     sem erros no app 
+processo depois de fechar: 1975
+Tue Dec 22 12:28:34 UTC 2026
+
+Mon Dec 28 06:59:41 UTC 2026
+
+    RTC_WAKEUP #9: Alarm{4097c5a type 0 origWhen 1798441217000 whenElapsed 165019 br.app.vendas.campo}
+      tag=*walarm*:br.app.vendas.campo/com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher
+      type=RTC_WAKEUP origWhen=2026-12-28 07:00:17.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+35s776ms app_standby=-18s147ms device_idle=-- battery_saver=-18s147ms
+Mon Dec 28 07:00:51 UTC 2026
+
+ok     aviso chega com o app fechado 
+ok     tocar no aviso abre o resumo 
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 382 ms
+ok     instalar por cima mantém as vendas 
+TUDO CERTO
+final aberto, processo 5390
+0000000000000000: 00000002 00000000 00010000 0001 01 34146 @webview_devtools_remote_1598
+0000000000000000: 00000002 00000000 00010000 0001 01 39418 @webview_devtools_remote_5390
