@@ -145,6 +145,15 @@ table.tb{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--c
 .tb input{width:100%;border:0;border-radius:8px;text-align:right;font-size:14px;padding:9px 3px;background:transparent;color:var(--ink);min-width:0}.tb input:focus{outline:2px solid var(--vd)}
 .tb tr.t td{background:var(--soft);font-weight:750;padding:11px 4px}.tb tr.t td:first-child{padding-left:13px}.bad{color:var(--wi)!important;font-weight:800}
 
+/* vários produtos, marcar várias e resumo da semana */
+.fechado{display:flex;align-items:center;background:var(--card);border-radius:18px;margin-top:10px;padding:4px 4px 4px 15px}.fechado .ab{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;min-height:54px}.fechado b{font-weight:650}.fechado small{display:block;font-size:13.5px;color:var(--mut)}.fechado .pend{color:var(--wi)}.fechado .v{flex:none}
+.xis{width:46px;height:46px;display:grid;place-items:center;color:var(--mut);flex:none}
+.aberto{margin:12px -8px 0;padding:6px 8px 12px;border-radius:22px;box-shadow:inset 0 0 0 2px var(--ghost)}.aberto .lbl.row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.tirar{color:var(--perigo);font-weight:640;font-size:15px;padding:8px 6px;margin:-8px 0}
+.mais-prod{min-height:50px;font-size:16px}.btn2:disabled{opacity:.5}
+.lk2{display:inline-flex;gap:7px;align-items:center;color:var(--vd);font-weight:660;font-size:15px;min-height:44px;flex:none}
+.chk.q{border-radius:11px}#barra-baixa{border-radius:22px 22px 0 0;padding-bottom:34px}#barra-baixa .d{background:rgba(255,255,255,.13);min-height:36px;padding:6px 11px;margin-bottom:5px;display:inline-flex}
+.zap{background:var(--card);border-radius:20px 20px 20px 6px;padding:15px 17px;white-space:pre-wrap;line-height:1.45;font-size:15.5px;overflow-wrap:anywhere}
+
 /* folhas e avisos */
 .dim{position:fixed;inset:0;background:rgba(8,22,18,.55);z-index:10}
 .sheet{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:520px;max-height:88%;overflow-y:auto;background:var(--bg);border-radius:26px 26px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 18px);z-index:11}

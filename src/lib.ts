@@ -49,6 +49,19 @@ export function chaveVenda(v: { data: string; parceiroId: number; produtoId: num
   return [v.data, v.parceiroId, v.produtoId, v.quantidade, v.precoDesconto].join('|')
 }
 
+/** Produtos lançados juntos com esta venda (ela mesma, quando é um produto só), na ordem do lançamento. */
+export function doMesmoPedido(vendas: Venda[], id: number): Venda[] {
+  const v = vendas.find((x) => x.id === id)
+  if (!v) return []
+  return v.pedido ? vendas.filter((x) => x.pedido === v.pedido).sort((a, b) => a.id! - b.id!) : [v]
+}
+/** Junta os registros que são da mesma venda, mantendo a ordem recebida. */
+export function porPedido(vendas: Venda[]): Venda[][] {
+  const g = new Map<string, Venda[]>()
+  for (const v of vendas) { const k = v.pedido ? 'p' + v.pedido : 'v' + v.id; g.set(k, [...(g.get(k) ?? []), v]) }
+  return [...g.values()].map((vs) => vs.sort((a, b) => (a.id ?? 0) - (b.id ?? 0)))
+}
+
 /** Nome para mostrar: "Force MG, Bag 1000 kg". */
 export const nomeProduto = (p?: { nome: string; embalagem?: string }) => (!p ? '—' : p.embalagem ? `${p.nome}, ${p.embalagem}` : p.nome)
 

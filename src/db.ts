@@ -37,6 +37,7 @@ export interface Venda {
   obs: string
   origem: 'manual' | 'importada'
   chave: string // impressão digital p/ evitar duplicar na importação (etapa 4)
+  pedido?: number // vendas com vários produtos: cada produto é um registro, todos com o mesmo número
   dataNotaBI?: string // data da nota no BI, quando a venda já foi conferida com a planilha
   criadoEm: number
 }

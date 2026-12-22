@@ -3,7 +3,7 @@ import { db, type Config } from './db'
 export const PREFIXO = 'Backup Vendas Allterra '
 const TABELAS = ['parceiros', 'produtos', 'vendas', 'budgetMensal', 'historico', 'campanhas', 'oportunidades', 'projetosMicrogeo', 'prospects', 'planoAcao'] as const
 /** Chaves de configuração que só fazem sentido neste aparelho e não vão para o arquivo. */
-const CONFIG_LOCAL = ['pastaBackup']
+const CONFIG_LOCAL = ['pastaBackup', 'meuWhatsApp']
 
 export interface Backup { app: 'vendas-allterra'; versao: 1; criadoEm: string; dados: Record<string, unknown[]>; config: Config[] }
 

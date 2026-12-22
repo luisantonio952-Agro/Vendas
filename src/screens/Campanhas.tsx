@@ -4,7 +4,7 @@ import { ir, useLive, voltar } from '../hooks'
 import { Cabecalho, CampoData, Folha, Interruptor, Seg, useCorDoTopo } from '../ui'
 import { Icone } from '../icones'
 import { calcCampanha, encerrada, vendasDaCampanha, FORMA_ROTULO, FORMA_UN, nomeFaixa, NOMES_FAIXA, pctMeta, type Visao } from '../campanha'
-import { cardCampanha } from '../cardCampanha'
+import { cardCampanha, type FormatoCard } from '../cardCampanha'
 import { EntregaArquivo } from './Dados'
 import { difDias, fmtBRL, fmtCurto, fmtData, fmtDiaMes, fmtQtd, fmtR, hoje, nomeProduto, numParaCampo, parseNum } from '../lib'
 
@@ -157,6 +157,7 @@ export function DetalheCampanha({ id }: { id: number }) {
   const [lista, setLista] = useState(false)
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null)
   const [mostrarNome, setMostrarNome] = useState(true)
+  const [formato, setFormato] = useState<FormatoCard>('conversa')
   const [gerando, setGerando] = useState(false)
   if (!dados) return <div class="main cheia"><div class="hero" style="height:290px" /></div>
   const { c } = dados
@@ -166,12 +167,12 @@ export function DetalheCampanha({ id }: { id: number }) {
   const un = FORMA_UN[c.forma]
   const vendasC = vendasDaCampanha(c, dados.vendas).sort((a, b) => b.data.localeCompare(a.data))
   const prod = new Map(dados.produtos.map((p) => [p.id!, p]))
-  const fazerCard = async (mostrar: boolean) => {
+  const fazerCard = async (mostrar: boolean, fm: FormatoCard = formato) => {
     setGerando(true)
-    try { const blob = await cardCampanha(c, nome, r, mostrar); setCard((ant) => { if (ant) URL.revokeObjectURL(ant.url); return { blob, url: URL.createObjectURL(blob) } }) } finally { setGerando(false) }
+    try { const blob = await cardCampanha(c, nome, r, mostrar, fm); setCard((ant) => { if (ant) URL.revokeObjectURL(ant.url); return { blob, url: URL.createObjectURL(blob) } }) } finally { setGerando(false) }
   }
   const abrirCard = () => fazerCard(mostrarNome)
-  const nomeArq = `Card campanha ${nome}${c.nome.trim() ? ' ' + c.nome.trim() : ''}.png`
+  const nomeArq = `${formato === 'status' ? 'Status' : 'Card'} campanha ${nome}${c.nome.trim() ? ' ' + c.nome.trim() : ''}.png`
   const f = r.faturado, l = r.lancado, prox = c.faixas[f.faixa + 1], aFaturar = l.valor - f.valor
   const h = hoje(), dias = difDias(h, c.fim)
   // Estimativa do prêmio na próxima faixa: mantém o mesmo valor por unidade do que já foi faturado.
@@ -229,7 +230,8 @@ export function DetalheCampanha({ id }: { id: number }) {
       <Folha aberto={!!card} fechar={() => { if (card) URL.revokeObjectURL(card.url); setCard(null) }}>
         <h2>Card para o WhatsApp</h2>
         <div class="mut" style="margin:0 4px 8px">Só percentuais e quantidade, sem valores em R$.</div>
-        {card && <img id="card-img" src={card.url} alt="Card da campanha" style="width:100%;border-radius:10px;border:1px solid var(--ln)" />}
+        <Seg opcoes={[['conversa', 'Para conversa'], ['status', 'Em pé, para status']] as [FormatoCard, string][]} valor={formato} onChange={(x) => { setFormato(x); fazerCard(mostrarNome, x) }} />
+        {card && <img id="card-img" src={card.url} alt="Card da campanha" style="display:block;margin:10px auto 0;max-width:100%;max-height:430px;border-radius:10px;border:1px solid var(--ln)" />}
         <Interruptor rotulo="Mostrar o nome do parceiro" ligado={mostrarNome} onChange={(v) => { setMostrarNome(v); fazerCard(v) }} />
         {card && <div style="margin-top:8px"><EntregaArquivo blob={card.blob} nome={nomeArq} tipo="image/png" /></div>}
         <button class="lnk" onClick={() => { if (card) URL.revokeObjectURL(card.url); setCard(null) }}>Fechar</button>

@@ -1,5 +1,5 @@
 import { ANO, LINHAS, totalBudget, type BudgetMes, type Campanha, type HistoricoMes, type Linha, type Parceiro, type Venda } from './db'
-import { calcVenda, difDias, fmtCurto, fmtDiaMes, fmtInt, ritmoCompra } from './lib'
+import { calcVenda, difDias, fmtCurto, fmtDiaMes, fmtInt, porPedido, ritmoCompra } from './lib'
 import { calcCampanha, encerrada, nomeFaixa } from './campanha'
 
 export const DIAS_SEM_FATURAR = 15
@@ -135,7 +135,8 @@ export function calcularPainel(a: { vendas: Venda[]; budgetMensal: BudgetMes[]; 
   }
   const maior = (x: { falta: number }, y: { falta: number }) => y.falta - x.falta
   const antigas = naoFat.filter((v) => difDias(v.data, ref) > DIAS_SEM_FATURAR)
-  const faturar: Alerta[] = antigas.length ? [{ tipo: 'faturar', titulo: `${antigas.length} ${antigas.length === 1 ? 'venda parada' : 'vendas paradas'} sem faturar`, sub: `${fmtCurto(antigas.reduce((s, v) => s + val(v).valor, 0))}, há mais de ${DIAS_SEM_FATURAR} dias`, irPara: 'vendas/a-faturar' }] : []
+  const nAntigas = porPedido(antigas).length
+  const faturar: Alerta[] = antigas.length ? [{ tipo: 'faturar', titulo: `${nAntigas} ${nAntigas === 1 ? 'venda parada' : 'vendas paradas'} sem faturar`, sub: `${fmtCurto(antigas.reduce((s, v) => s + val(v).valor, 0))}, há mais de ${DIAS_SEM_FATURAR} dias`, irPara: 'vendas/a-faturar' }] : []
   const camp: Alerta[] = (a.campanhas ?? []).filter((c) => !encerrada(c, a.hoje) && c.inicio <= a.hoje).flatMap((c) => {
     const f = calcCampanha(c, a.vendas).faturado, falta = f.faltaProxima
     const acaba = difDias(a.hoje, c.fim) <= 30
@@ -151,7 +152,7 @@ export function calcularPainel(a: { vendas: Venda[]; budgetMensal: BudgetMes[]; 
     pctAno: budgetAno > 0 ? (realizadoAno / budgetAno) * 100 : 0,
     saldoAno: budgetAno - realizadoAno, budgetAcumulado, esperadoAteHoje, projecao,
     projecaoPct: projecao !== null && budgetAno > 0 ? (projecao / budgetAno) * 100 : null,
-    faturado, aFaturar, nAFaturar: naoFat.length,
+    faturado, aFaturar, nAFaturar: porPedido(naoFat).length,
     descontoAno, descontoPct: brutoAno > 0 ? (descontoAno / brutoAno) * 100 : 0,
     budgetMes, realizadoMes, pctMes: budgetMes > 0 ? (realizadoMes / budgetMes) * 100 : 0, faltaMes,
     diasRestantes, porDiaParaFechar: diasRestantes > 0 ? faltaMes / diasRestantes : faltaMes,

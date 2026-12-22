@@ -7,6 +7,7 @@ import { Lavoura } from '../LavouraTela'
 import { calcularPainel, type Alerta, type ItemBarra, type Painel } from '../painel'
 import { MESES, MESES_CURTOS, difDias, fmtCurto, fmtDiaMes, fmtInt, fmtPct, hoje, partesValor } from '../lib'
 import { situacaoBackup } from '../backup'
+import { AvisoResumo } from './Resumo'
 
 /** Colunas do ano: budget ao fundo, vendido na frente e um traço para 2026. Tocar no mês mostra os valores. */
 function Grafico({ p }: { p: Painel }) {
@@ -96,6 +97,7 @@ export function PainelTela() {
       </div>
       <div class="corpo">
         <p class="cap">Cada fileira é 5% da meta.{!p.preInicio && !p.semBudget && ' A bandeira marca onde você deveria estar hoje.'}</p>
+        <AvisoResumo />
         {p.semBudget && (
           <div class="card" style="margin-top:0">
             <h3>{vazio ? 'Comece carregando o seu budget' : 'Falta o budget neste aparelho'}</h3>

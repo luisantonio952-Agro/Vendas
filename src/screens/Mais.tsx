@@ -33,7 +33,8 @@ export function Mais() {
           </div>
         )}
         <div class="sec">Relatórios</div>
-        <section class="lista"><Atalho icone="file-text" titulo="Relatórios em PDF" sub="Fechamento, parceiro, linha e campanha" onClick={() => ir('mais/relatorios')} /></section>
+        <section class="lista"><Atalho icone="file-text" titulo="Relatórios em PDF" sub="Fechamento, parceiro, linha e campanha" onClick={() => ir('mais/relatorios')} />
+          <Atalho icone="send" titulo="Resumo da semana" sub="Texto pronto para o seu WhatsApp" onClick={() => ir('mais/resumo')} /></section>
         <div class="sec">Cadastros</div>
         <section class="lista">
           <Atalho icone="handshake" titulo="Parceiros" sub={`${n?.parceiros ?? 0} ativos`} onClick={() => ir('mais/parceiros')} />
@@ -50,7 +51,7 @@ export function Mais() {
         </section>
         <div class="sec">Aparência</div>
         <Seg opcoes={[['claro', 'Claro'], ['noturno', 'Noturno'], ['auto', 'Igual ao celular']] as [Tema, string][]} valor={tema} onChange={(t) => { setTema(t); aplicarTema(t) }} />
-        <p class="nota" style="margin-top:16px">{protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.0.1.</p>
+        <p class="nota" style="margin-top:16px">{protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.1.0.</p>
       </div>
     </>
   )

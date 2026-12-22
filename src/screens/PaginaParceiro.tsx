@@ -4,7 +4,7 @@ import { Atalho, Cabecalho, useCorDoTopo } from '../ui'
 import { Icone } from '../icones'
 import { calcularPainel, FRACAO_RITMO } from '../painel'
 import { calcCampanha, encerrada, nomeFaixa, pctMeta } from '../campanha'
-import { calcVenda, fmtCurto, fmtDiaMes, fmtInt, fmtPct, hoje, ritmoCompra } from '../lib'
+import { calcVenda, fmtCurto, fmtDiaMes, fmtInt, fmtPct, hoje, porPedido, ritmoCompra } from '../lib'
 import { guardarRascunho } from '../rascunho'
 import { LinhaRitmo } from './PainelTela'
 
@@ -20,6 +20,7 @@ export function PaginaParceiro({ id }: { id: number }) {
 
   const h = hoje(), painel = calcularPainel({ ...dados, historico: [], hoje: h })
   const todas = dados.vendas.filter((v) => v.parceiroId === id), doAno = todas.filter((v) => v.data.startsWith(String(ANO)))
+  const nTodas = porPedido(todas).length
   const soma = (vs: typeof todas) => vs.reduce((s, v) => s + calcVenda(v).valor, 0)
   const vendido = soma(doAno), meta = totalBudget(parc.budget), bruto = doAno.reduce((s, v) => s + calcVenda(v).bruto, 0)
   const pct = meta > 0 ? (vendido / meta) * 100 : 0
@@ -59,7 +60,7 @@ export function PaginaParceiro({ id }: { id: number }) {
           const f = calcCampanha(x, dados.vendas).faturado
           return <Atalho key={x.id} icone="trophy" titulo={`${x.nome.trim() || 'Campanha'} em ${pctMeta(f.pct)}%`} sub={f.faltaProxima ? `Faltam ${fmtCurto(f.faltaProxima)} para o ${nomeFaixa(f.faixa + 1).toLowerCase()}, até ${fmtDiaMes(x.fim)}` : 'Última faixa atingida'} onClick={() => ir('mais/campanhas/' + x.id)} />
         })}
-        {todas.length > 0 && <Atalho icone="list" titulo={todas.length === 1 ? 'Ver a venda' : `Ver as ${todas.length} vendas`} onClick={() => ir('vendas/parceiro/' + id)} />}
+        {todas.length > 0 && <Atalho icone="list" titulo={nTodas === 1 ? 'Ver a venda' : `Ver as ${nTodas} vendas`} onClick={() => ir('vendas/parceiro/' + id)} />}
         <Atalho icone="user-pen" titulo="Editar cadastro e metas" onClick={() => ir('mais/parceiros/' + id)} />
       </section>
       {parc.ativo === 1 && <button class="btn" onClick={() => { guardarRascunho({ parceiroId: id }); ir('lancar') }}><Icone n="plus" t={20} />Lançar venda</button>}

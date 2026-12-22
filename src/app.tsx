@@ -12,6 +12,7 @@ import { BudgetMensal } from './screens/Budget'
 import { ListaCampanhas, FormCampanha, DetalheCampanha } from './screens/Campanhas'
 import { Relatorios } from './screens/Relatorios'
 import { BackupAuto, FazerBackup, Restaurar, ExportarExcel, AvisoBackup } from './screens/Dados'
+import { ResumoSemana } from './screens/Resumo'
 import { ImportarBI } from './screens/ImportarBI'
 import { ImportarBudget } from './screens/ImportarBudget'
 
@@ -38,6 +39,7 @@ export function App({ atualizar }: { atualizar: { disponivel: boolean; aplicar: 
       else if (extra) tela = <DetalheCampanha key={extra} id={Number(extra)} />
       else tela = <ListaCampanhas />
     } else if (sub === 'relatorios') tela = <Relatorios key={rota.join('/')} tipoInicial={extra} idInicial={rota[3] ? Number(rota[3]) : undefined} />
+    else if (sub === 'resumo') tela = <ResumoSemana />
     else if (sub === 'backup-auto') tela = <BackupAuto />
     else if (sub === 'backup') tela = <FazerBackup />
     else if (sub === 'restaurar') tela = <Restaurar />
