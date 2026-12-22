@@ -1,0 +1,58 @@
+Android 16 WebView Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137)
+tela {"topo":"0px","base":"0px","alt":842,"tela":915,"nav":842.2857131958008,"sw":0}
+ok     menu dentro da tela 
+ok     abre o seletor de arquivos 
+ok     tocar button Restaurar este backup 
+ok     tocar button Sim, restaurar 
+ok     restaura o backup 
+teclado {"salvar":574.0952453613281,"alt":574,"vv":574.09521484375,"tela":915} true
+ok     Salvar fica acima do teclado 
+ok     tocar #produto  
+ok     folha aberta 
+ok     voltar fecha a folha 
+ok     voltar sai da tela 
+ok     tocar button Gerar PDF 
+ok     tocar button Guardar no celular 
+ok     PDF guardado em Documentos/Vendas 
+ok     tocar button Compartilhar 
+ok     PDF: abre o compartilhar 
+ok     tocar button Abrir para ver 
+abrir PDF -> topResumedActivity=ActivityRecord{91480435 u0 com.google.android.apps.docs/com.google.android.apps.viewer.PdfViewerActivity t8} ResumedActivity: ActivityRecord{91480435 u0 com.google.android.apps.docs
+ok     PDF: abre no leitor ou avisa 
+ok     pasta fixa do backup 
+ok     tocar button Fazer backup agora na pasta 
+ok     backup gravado 
+ok     tocar #btn-card  
+FALHOU tocar .sheet .seg button Em pé ""
+ok     tocar .sheet button Compartilhar 
+ok     card: abre o compartilhar 
+ok     tocar #aviso-semanal .tog  
+FALHOU aviso ligado "Resumo da semana\nResumo da semana\n14 a 20 de dezembro\n\nComo foi\nNenhuma venda lançada.\nFaturado: R$ 0\n\nO que fazer nesta semana (21 a 27 de dezembro)\n1. O ano de meta começa em 10 dias. Janeiro pede R$ 25 mil.\n2. Cobrar o faturamento de 2 vendas, R$ 33 mil:\n• Parceiro Exemplo B: R$ 22 mil\n• Parceiro Exemplo A: R$ 11 mil\nEnviar pelo WhatsApp\nCopiar texto\nMe avisar toda segunda\n\nO aviso chega mesmo com o app fechado e pode atrasar alguns minutos.\n\nSeu número, com DDD\n\nCom o número, o WhatsApp abre direto na conversa com você. Ele fica só neste celular. Sem o número, você escolhe a conversa na hora.\n\nInício\nVendas\nLançar\nCampanhas\nMais"
+FALHOU aviso agendado no Android ""
+ok     tocar #enviar-resumo  
+WhatsApp -> topResumedActivity=ActivityRecord{245072564 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t9} ResumedActivity: ActivityRecord{245072564 u0 com.android.chrome/org.chromium
+FALHOU link do WhatsApp sai do app "topResumedActivity=ActivityRecord{245072564 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t9} ResumedActivity: ActivityRecord{245072564 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t9}"
+ok     app continua onde estava 
+ok     sem erros no app 
+processo depois de fechar: nenhum
+Tue Dec 22 10:59:13 UTC 2026
+
+Mon Dec 28 06:59:40 UTC 2026
+
+    RTC_WAKEUP #8: Alarm{e78b52e type 0 origWhen 1798441205000 whenElapsed 160299 br.app.vendas.campo}
+      tag=*walarm*:br.app.vendas.campo/com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher
+      type=RTC_WAKEUP origWhen=2026-12-28 07:00:05.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      policyWhenElapsed: requester=+24s664ms app_standby=-9s36ms device_idle=-- battery_saver=-5s843ms
+Mon Dec 28 07:03:31 UTC 2026
+
+ok     aviso chega com o app fechado 
+ok     tocar no aviso abre o resumo 
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 295 ms
+ok     instalar por cima mantém as vendas 
+4 FALHAS
+final aberto, processo 6411
+0000000000000000: 00000002 00000000 00010000 0001 01 39263 @webview_devtools_remote_6411
+0000000000000000: 00000002 00000000 00010000 0001 01 28537 @webview_devtools_remote_4834
