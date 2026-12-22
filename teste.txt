@@ -1,0 +1,18 @@
+Android 15 WebView Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219)
+tela {"topo":"0px","base":"0px","alt":842,"tela":915,"nav":842.2857131958008,"sw":0}
+ok     menu dentro da tela 
+FALHOU abre o seletor de arquivos "topResumedActivity=ActivityRecord{e6fd7e3 u0 br.app.vendas.campo/.MainActivity t8} ResumedActivity: ActivityRecord{e6fd7e3 u0 br.app.vendas.campo/.MainActivity t8}"
+file:///home/runner/work/Vendas/Vendas/android-teste/teste.mjs:24
+const js = async (e) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${e}})()`, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description); return r.result.result.value }
+                                                                                                                                                                                                           ^
+
+Error: TypeError: Cannot set properties of null (setting 'files')
+    at <anonymous>:1:3414
+    at <anonymous>:1:3476
+    at js (file:///home/runner/work/Vendas/Vendas/android-teste/teste.mjs:24:204)
+    at async file:///home/runner/work/Vendas/Vendas/android-teste/teste.mjs:41:1
+
+Node.js v24.24.0
+final aberto, processo 3200
+0000000000000000: 00000002 00000000 00010000 0001 01 19350 @webview_devtools_remote_1582
+0000000000000000: 00000002 00000000 00010000 0001 01 23565 @webview_devtools_remote_3200
