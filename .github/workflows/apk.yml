@@ -6,6 +6,10 @@ permissions:
   contents: write
 jobs:
   apk:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['35', '36']
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -36,19 +40,20 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-(3[6-9])[^ ]*x86_64' | sort -u | tee saida/imagens.txt
       - name: Testar no Android simulado
         uses: reactivecircus/android-emulator-runner@v2
         continue-on-error: true
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash android-teste/rodar.sh
-      - name: Guardar o resultado na branch apk-saida
+      - name: Guardar o resultado na branch apk-saida-${{ matrix.api }}
         if: always()
         run: |
-          cd saida && git init -q -b apk-saida && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Resultado da montagem"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk-saida
+          cd saida && git init -q -b apk-saida-${{ matrix.api }} && git add -A && git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Resultado da montagem"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk-saida-${{ matrix.api }}

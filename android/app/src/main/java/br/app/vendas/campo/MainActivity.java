@@ -1,6 +1,8 @@
 package br.app.vendas.campo;
 
+import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
@@ -10,5 +12,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Em WebView antigo a tela não vai até as bordas: as faixas de cima e de baixo ficam na cor do app.
+        ((View) getBridge().getWebView().getParent()).setBackgroundColor(Color.rgb(22, 60, 53));
     }
 }

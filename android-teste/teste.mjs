@@ -25,6 +25,12 @@ const js = async (e) => { const r = await cdp('Runtime.evaluate', { expression: 
 const rota = async (h) => { await js(`location.hash='#/${h}'`); await sleep(700) }
 const toque = async (s, t = '') => { ok(await js(`const e=[...document.querySelectorAll(${JSON.stringify(s)})].find(e=>e.textContent.includes(${JSON.stringify(t)}));e?.click();return !!e`), `tocar ${s} ${t}`); await sleep(700) }
 const txt = () => js(`return document.body.innerText`)
+// Toque de dedo: soma a posição do WebView na tela.
+const dedo = async (s) => {
+  sh('uiautomator dump /sdcard/u.xml'); const w = sh('cat /sdcard/u.xml').match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/) ?? [0, 0, 0]
+  const [x, y] = await js(`const e=document.querySelector(${JSON.stringify(s)});e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio]`)
+  sh(`input tap ${Math.round(x + +w[1])} ${Math.round(y + +w[2])}`)
+}
 const abrir = async () => { sh(`am start -W -n ${ID}/.MainActivity`); await sleep(1500); await ligar(); await sleep(1500) }
 const voltar = async () => { sh('input keyevent 4'); await sleep(1200) }
 
@@ -34,17 +40,16 @@ const tela = await js(`const s=getComputedStyle(document.body);const d=document.
 console.log('tela', JSON.stringify(tela)); ok(tela.nav <= tela.alt + 0.5, 'menu dentro da tela', tela)
 
 // ---- seletor de arquivo de verdade e restauração do backup
-await rota('mais/restaurar'); const b = await js(`const r=document.querySelector('label.btn').getBoundingClientRect();return [(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio]`)
-sh(`input tap ${b.map(Math.round).join(' ')}`); await sleep(3500); ok(/documentsui|Picker|Chooser|resolver/i.test(topo()), 'abre o seletor de arquivos', topo()); foto('02-seletor'); await voltar()
+await rota('mais/restaurar'); await dedo('label.btn'); await sleep(3500); ok(/documentsui|Picker|Chooser|resolver/i.test(topo()), 'abre o seletor de arquivos', topo()); foto('02-seletor'); await voltar()
 if (!topo().includes(ID)) await voltar()
+await rota('mais/restaurar')
 const dados = fs.readFileSync(new URL('./backup-exemplo.json', import.meta.url), 'utf8')
 await js(`const f=new File([${JSON.stringify(dados)}],'b.json',{type:'application/json'});const i=document.querySelector('input[type=file]'),d=new DataTransfer();d.items.add(f);i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))`); await sleep(800)
 await toque('button', 'Restaurar este backup'); await toque('button', 'Sim, restaurar'); await sleep(800); ok((await txt()).includes('Voltaram 4 vendas'), 'restaura o backup', await txt())
 await rota('painel'); foto('03-inicio'); await rota('vendas'); foto('04-vendas')
 
 // ---- teclado
-await rota('lancar'); const q = await js(`const r=document.querySelector('#qtd').getBoundingClientRect();return [(r.x+r.width/2)*devicePixelRatio,(r.y+r.height/2)*devicePixelRatio]`)
-sh(`input tap ${q.map(Math.round).join(' ')}`); await sleep(2500); foto('05-teclado')
+await rota('lancar'); await dedo('#qtd'); await sleep(2500); foto('05-teclado')
 const k = await js(`return {salvar:document.querySelector('.salvar').getBoundingClientRect().bottom,alt:innerHeight,vv:visualViewport.height,tela:screen.height}`); console.log('teclado', JSON.stringify(k), /mInputShown=true/.test(sh('dumpsys input_method'))); ok(k.salvar <= k.vv + 1 && k.alt < tela.alt - 100, 'Salvar fica acima do teclado', k)
 await voltar(); await js(`document.activeElement?.blur()`)
 // ---- botão voltar fecha a folha e depois a tela

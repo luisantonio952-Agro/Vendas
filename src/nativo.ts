@@ -36,8 +36,9 @@ export async function abrirArquivo(blob: Blob, nome: string): Promise<void> {
 
 export async function corDasBarras(topoEscuro: boolean, noite: boolean) {
   const { SystemBars, SystemBarsStyle, SystemBarType } = await import('@capacitor/core')
-  await SystemBars.setStyle({ bar: SystemBarType.StatusBar, style: topoEscuro || noite ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
-  await SystemBars.setStyle({ bar: SystemBarType.NavigationBar, style: noite ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
+  const semBordas = +(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) < 140 // aí as faixas são sempre verde-escuras
+  await SystemBars.setStyle({ bar: SystemBarType.StatusBar, style: topoEscuro || noite || semBordas ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
+  await SystemBars.setStyle({ bar: SystemBarType.NavigationBar, style: noite || semBordas ? SystemBarsStyle.Dark : SystemBarsStyle.Light })
 }
 
 /** Liga ou desliga o aviso de toda segunda-feira. Devolve falso se o Android não deixou avisar. */
