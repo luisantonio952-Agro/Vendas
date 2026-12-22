@@ -1,3 +1,4 @@
+adb shell settings put global hide_error_dialogs 1  # avisos do próprio simulador tapavam o app
 adb install /tmp/teste.apk
 timeout 1200 node android-teste/teste.mjs /tmp/teste.apk 2>&1 | tee saida/teste.txt
 # O arquivo final, sem a porta de teste, também precisa abrir.
