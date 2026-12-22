@@ -1,12 +1,13 @@
-import { ANO, LINHAS, totalBudget, type BudgetMes, type HistoricoMes, type Linha, type Parceiro, type Venda } from './db'
-import { calcVenda } from './lib'
+import { ANO, LINHAS, totalBudget, type BudgetMes, type Campanha, type HistoricoMes, type Linha, type Parceiro, type Venda } from './db'
+import { calcVenda, difDias, fmtCurto, fmtDiaMes, fmtInt, ritmoCompra } from './lib'
+import { calcCampanha, encerrada, nomeFaixa } from './campanha'
 
 export const DIAS_SEM_FATURAR = 15
 /** Um item fica "abaixo do ritmo" quando o realizado está abaixo desta fração do que era esperado até hoje. */
 export const FRACAO_RITMO = 0.7
 
-export interface ItemBarra { nome: string; budget: number; realizado: number; pct: number; esperadoPct: number; abaixo: boolean; falta: number }
-export interface Alerta { tipo: 'ritmo' | 'faturar'; texto: { forte: string; resto: string }; irPara?: string }
+export interface ItemBarra { id?: number; nome: string; budget: number; realizado: number; pct: number; esperadoPct: number; abaixo: boolean; falta: number }
+export interface Alerta { tipo: 'parceiro' | 'faturar' | 'campanha' | 'linha'; titulo: string; sub: string; irPara?: string }
 
 export interface Painel {
   ref: string
@@ -40,8 +41,6 @@ export interface Painel {
   semBudget: boolean
 }
 
-const dias = (a: string, b: string) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86400000)
-
 /** Data de referência dentro de 2027: hoje, ou o limite do ano se hoje estiver fora dele. */
 export function dataReferencia(hojeIso: string): { ref: string; preInicio: boolean } {
   if (hojeIso < `${ANO}-01-01`) return { ref: `${ANO}-01-01`, preInicio: true }
@@ -49,7 +48,7 @@ export function dataReferencia(hojeIso: string): { ref: string; preInicio: boole
   return { ref: hojeIso, preInicio: false }
 }
 
-export function calcularPainel(a: { vendas: Venda[]; budgetMensal: BudgetMes[]; historico: HistoricoMes[]; parceiros: Parceiro[]; nomes: Map<number, string>; hoje: string }): Painel {
+export function calcularPainel(a: { vendas: Venda[]; budgetMensal: BudgetMes[]; historico: HistoricoMes[]; parceiros: Parceiro[]; campanhas?: Campanha[]; hoje: string }): Painel {
   const { ref, preInicio } = dataReferencia(a.hoje)
   const mesRef = +ref.slice(5, 7), diaRef = +ref.slice(8, 10)
   const diasNoMes = new Date(ANO, mesRef, 0).getDate()
@@ -119,17 +118,33 @@ export function calcularPainel(a: { vendas: Venda[]; budgetMensal: BudgetMes[]; 
       return { p, b, r }
     })
     .filter(({ p, b, r }) => (p.ativo && b > 0) || r > 0)
-    .map(({ p, b, r }) => item(p.nome, b, r, b * fracEsperada))
+    .map(({ p, b, r }) => ({ ...item(p.nome, b, r, b * fracEsperada), id: p.id }))
     .sort((x, y) => y.budget - x.budget || y.realizado - x.realizado)
 
-  const alertas: Alerta[] = []
-  const abaixo = [...porParceiro.map((i) => ({ ...i, tipo: 'parceiro' })), ...porLinha.map((i) => ({ ...i, tipo: 'linha' }))].filter((i) => i.abaixo).sort((x, y) => y.falta - x.falta)
-  for (const i of abaixo) {
-    const f = (n: number) => n.toFixed(0)
-    alertas.push({ tipo: 'ritmo', texto: { forte: i.nome, resto: ` está em ${f(i.pct)}% do budget; o ritmo esperado é ${f(i.esperadoPct)}%.` } })
+  // Alertas, do mais urgente para o menos.
+  const urgentes: (Alerta & { falta: number })[] = [], lentos: (Alerta & { falta: number })[] = [], parados: Alerta[] = []
+  for (const p of a.parceiros.filter((x) => x.ativo)) {
+    const i = porParceiro.find((x) => x.id === p.id)
+    const c = ritmoCompra(a.vendas.filter((v) => v.parceiroId === p.id).map((v) => v.data), a.hoje)
+    const irPara = 'parceiro/' + p.id
+    const sem = `${c.diasSem} dias sem comprar`
+    if (i?.abaixo) {
+      const al = { tipo: 'parceiro' as const, titulo: `${p.nome} está em ${fmtInt(i.pct)}%`, sub: c.parou ? sem : i.realizado === 0 ? `Ainda não comprou em ${ANO}` : `O esperado até hoje é ${fmtInt(i.esperadoPct)}%`, irPara, falta: i.falta }
+      ;(c.parou ? urgentes : lentos).push(al)
+    } else if (c.parou) parados.push({ tipo: 'parceiro', titulo: p.nome, sub: c.intervalo !== null ? `${sem}. O normal é a cada ${fmtInt(c.intervalo)}` : sem, irPara })
   }
-  const antigas = naoFat.filter((v) => dias(v.data, ref) > DIAS_SEM_FATURAR)
-  if (antigas.length) alertas.unshift({ tipo: 'faturar', texto: { forte: `${antigas.length} ${antigas.length === 1 ? 'venda' : 'vendas'}`, resto: ` lançada${antigas.length === 1 ? '' : 's'} há mais de ${DIAS_SEM_FATURAR} dias sem faturar.` }, irPara: 'vendas/a-faturar' })
+  const maior = (x: { falta: number }, y: { falta: number }) => y.falta - x.falta
+  const antigas = naoFat.filter((v) => difDias(v.data, ref) > DIAS_SEM_FATURAR)
+  const faturar: Alerta[] = antigas.length ? [{ tipo: 'faturar', titulo: `${antigas.length} ${antigas.length === 1 ? 'venda parada' : 'vendas paradas'} sem faturar`, sub: `${fmtCurto(antigas.reduce((s, v) => s + val(v).valor, 0))}, há mais de ${DIAS_SEM_FATURAR} dias`, irPara: 'vendas/a-faturar' }] : []
+  const camp: Alerta[] = (a.campanhas ?? []).filter((c) => !encerrada(c, a.hoje) && c.inicio <= a.hoje).flatMap((c) => {
+    const f = calcCampanha(c, a.vendas).faturado, falta = f.faltaProxima
+    const acaba = difDias(a.hoje, c.fim) <= 30
+    if (falta === null || falta <= 0 || (falta > c.meta * 0.1 && !(acaba && f.faixa < 0))) return []
+    return [{ tipo: 'campanha' as const, titulo: `${a.parceiros.find((p) => p.id === c.parceiroId)?.nome ?? 'Campanha'}: faltam ${fmtCurto(falta)}`, sub: `para o ${nomeFaixa(f.faixa + 1).toLowerCase()}, até ${fmtDiaMes(c.fim)}`, irPara: 'mais/campanhas/' + c.id }]
+  })
+  const linhasLentas: Alerta[] = porLinha.filter((i) => i.abaixo).map((i) => ({ tipo: 'linha', titulo: `${i.nome} está em ${fmtInt(i.pct)}%`, sub: `O esperado até hoje é ${fmtInt(i.esperadoPct)}%` }))
+  const limpo = ({ falta: _f, ...x }: Alerta & { falta: number }): Alerta => x
+  const alertas = [...urgentes.sort(maior).map(limpo), ...faturar, ...camp, ...lentos.sort(maior).map(limpo), ...parados, ...linhasLentas]
 
   return {
     ref, mesRef, diaRef, diasNoMes, preInicio, budgetAno, realizadoAno,

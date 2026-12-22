@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { db, CANAIS, LINHAS, budgetVazio, totalBudget, type Canal, type Linha } from '../db'
 import { ir, useLive, voltar } from '../hooks'
 import { Cabecalho, Folha, Interruptor, Seg } from '../ui'
+import { Icone } from '../icones'
 import { fmtBRL, fmtMil, numParaCampo, parseNum } from '../lib'
 
 export function ListaParceiros() {
@@ -13,9 +14,9 @@ export function ListaParceiros() {
   const exib = (lista ?? []).filter((p) => filtro === 'todos' || (filtro === 'ativos' ? p.ativo : !p.ativo)).sort((a, b) => a.nome.localeCompare(b.nome))
   return (
     <>
-      <Cabecalho titulo="Parceiros" voltarPara="mais" direita={<button class="d" onClick={() => ir('mais/parceiros/novo')}>＋ Novo</button>} />
+      <Cabecalho titulo="Parceiros" voltarPara="mais" direita={<button class="d" onClick={() => ir('mais/parceiros/novo')}>Novo</button>} />
       <div class="main">
-        {ativos.length > 0 && <div class="okb">Soma dos parceiros: <b>{fmtBRL(total)}</b><br /><span style="font-size:12px;color:#6b6460">{soma.map(([l, v]) => `${l} ${fmtMil(v)}`).join(' · ')} (R$ mil)</span></div>}
+        {ativos.length > 0 && <div class="okb">Soma dos parceiros: <b>{fmtBRL(total)}</b><br /><span class="mut">{soma.map(([l, v]) => `${l} ${fmtMil(v)}`).join(', ')} (R$ mil)</span></div>}
         <div class="fchips" style="margin-top:10px">
           {(['ativos', 'inativos', 'todos'] as const).map((f) => <button key={f} class={'fc' + (filtro === f ? ' on' : '')} onClick={() => setFiltro(f)}>{f === 'ativos' ? `Ativos (${ativos.length})` : f === 'inativos' ? `Inativos (${(lista ?? []).length - ativos.length})` : 'Todos'}</button>)}
         </div>
@@ -24,9 +25,9 @@ export function ListaParceiros() {
           <button key={p.id} class={'item' + (p.ativo ? '' : ' off')} onClick={() => ir('mais/parceiros/' + p.id)}>
             <div style="flex:1">
               <div style="display:flex;justify-content:space-between;gap:8px"><b>{p.nome}</b><b>{p.ativo ? fmtBRL(totalBudget(p.budget)) : 'Inativo'}</b></div>
-              <span class="s">{p.canal}{LINHAS.filter((l) => p.budget[l] > 0).length ? ' · ' + LINHAS.filter((l) => p.budget[l] > 0).map((l) => `${l} ${fmtMil(p.budget[l])}`).join(' · ') : ' · sem budget'}</span>
+              <span class="s">{p.canal}{LINHAS.filter((l) => p.budget[l] > 0).length ? ', ' + LINHAS.filter((l) => p.budget[l] > 0).map((l) => `${l} ${fmtMil(p.budget[l])}`).join(', ') : ', sem budget'}</span>
             </div>
-            <span class="ar">›</span>
+            <span class="ar"><Icone n="chevron-right" t={18} /></span>
           </button>
         ))}
       </div>
@@ -75,22 +76,22 @@ export function FormParceiro({ id }: { id: number | null }) {
         <div class="lbl">Budget 2027 por linha (R$)</div>
         <div class="two" style="flex-wrap:wrap;gap:8px">
           {LINHAS.map((l) => (
-            <label key={l} class="field" style="flex:1 1 44%;gap:6px"><small style="color:#8a817b;font-size:12px">{l}</small>
+            <label key={l} class="field" style="flex:1 1 44%;gap:6px"><small style="color:var(--mut);font-size:12px">{l}</small>
               <input inputMode="decimal" placeholder="0" value={bud[l]} onInput={(e) => setBud({ ...bud, [l]: (e.target as HTMLInputElement).value })} style="border:0;text-align:right;width:100%;font:inherit;background:transparent;min-width:0" />
             </label>
           ))}
         </div>
         <div class="calc" style="margin-top:10px"><div class="k" style="align-self:center">Budget total</div><div class="v">{fmtBRL(totalBudget(valores))}</div></div>
         <Interruptor rotulo="Ativo" ligado={ativo} onChange={setAtivo} />
-        <div style="font-size:12.5px;color:#6b6460;margin-top:6px;line-height:1.4">Desativar tira o parceiro das listas de lançamento, mas mantém as vendas e o histórico.</div>
+        <div class="mut" style="margin-top:6px;line-height:1.4">Desativar tira o parceiro das listas de lançamento, mas mantém as vendas e o histórico.</div>
         {erro && <div class="aviso">{erro}</div>}
         <button class="btn" onClick={salvar}>Salvar</button>
         {id && (nVendas ?? 0) === 0 && <button class="lnk perigo" onClick={() => setExcluir(true)}>Excluir parceiro</button>}
-        {id && (nVendas ?? 0) > 0 && <div style="font-size:12.5px;color:#6b6460;text-align:center;margin-top:12px">Este parceiro tem {nVendas} venda(s), por isso só pode ser desativado.</div>}
+        {id && (nVendas ?? 0) > 0 && <div class="mut" style="text-align:center;margin-top:12px">Este parceiro tem {nVendas} venda(s), por isso só pode ser desativado.</div>}
       </div>
       <Folha aberto={excluir} fechar={() => setExcluir(false)}>
         <h2>Excluir {nome}?</h2>
-        <button class="btn" style="background:#9b2c2c" onClick={apagar}>Excluir</button>
+        <button class="btn" style="background:var(--perigo);color:#fff" onClick={apagar}>Excluir</button>
         <button class="btn2" onClick={() => setExcluir(false)}>Cancelar</button>
       </Folha>
     </>

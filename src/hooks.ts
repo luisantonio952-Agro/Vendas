@@ -14,7 +14,7 @@ export function useLive<T>(consulta: () => Promise<T> | T, deps: unknown[] = [])
 
 /** Rota pelo "#": o botão voltar do Android funciona sem esforço. */
 export function useRota(): [string[], (r: string) => void] {
-  const ler = () => (location.hash.replace(/^#\/?/, '') || 'lancar').split('/')
+  const ler = () => (location.hash.replace(/^#\/?/, '') || 'painel').split('/')
   const [rota, setRota] = useState<string[]>(ler())
   useEffect(() => {
     const f = () => setRota(ler())
@@ -24,4 +24,6 @@ export function useRota(): [string[], (r: string) => void] {
   return [rota, (r: string) => { location.hash = '#/' + r }]
 }
 export const ir = (r: string) => { location.hash = '#/' + r }
-export const voltar = (alternativa = 'lancar') => { if (history.length > 1) history.back(); else ir(alternativa) }
+export const voltar = (alternativa = 'painel') => { if (history.length > 1) history.back(); else ir(alternativa) }
+/** Troca a tela sem deixar a atual no botão voltar. */
+export const trocar = (r: string) => { location.replace('#/' + r) }

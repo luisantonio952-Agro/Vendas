@@ -1,29 +1,25 @@
 import { useEffect, useState } from 'preact/hooks'
 import { db, LINHAS, ANO, type Campanha, type FormaPag, type Linha } from '../db'
 import { ir, useLive, voltar } from '../hooks'
-import { Cabecalho, CampoData, Folha, Interruptor, Seg } from '../ui'
-import { calcCampanha, encerrada, FORMA_ROTULO, FORMA_UN, nomeFaixa, NOMES_FAIXA, type Visao } from '../campanha'
+import { Cabecalho, CampoData, Folha, Interruptor, Seg, useCorDoTopo } from '../ui'
+import { Icone } from '../icones'
+import { calcCampanha, encerrada, vendasDaCampanha, FORMA_ROTULO, FORMA_UN, nomeFaixa, NOMES_FAIXA, pctMeta, type Visao } from '../campanha'
 import { cardCampanha } from '../cardCampanha'
 import { EntregaArquivo } from './Dados'
-import { fmtBRL, fmtData, fmtPct, fmtQtd, hoje, nomeProduto, numParaCampo, parseNum } from '../lib'
+import { difDias, fmtBRL, fmtCurto, fmtData, fmtDiaMes, fmtQtd, fmtR, hoje, nomeProduto, numParaCampo, parseNum } from '../lib'
 
-const resumoLinhas = (c: Campanha) => (c.linhas.length === 0 || c.linhas.length === LINHAS.length ? 'Toda a linha' : 'Só ' + c.linhas.join(' + '))
-const tituloCampanha = (c: Campanha, nomeParc: string) => (c.nome.trim() ? `${nomeParc} · ${c.nome.trim()}` : nomeParc)
+const resumoLinhas = (c: Campanha) => (c.linhas.length === 0 || c.linhas.length === LINHAS.length ? 'todas as linhas' : 'só ' + c.linhas.join(' e '))
 const unQ = (v: Visao, f: FormaPag) => `${fmtQtd(v.qtd)} ${FORMA_UN[f]}`
 
+/** Barra da meta com as três faixas marcadas. */
 export function Escala({ c, v }: { c: Campanha; v: Visao }) {
-  const topo = Math.max(c.faixas[2].pct * 1.1, 100)
-  const x = (p: number) => Math.min(100, (p / topo) * 100) + '%'
+  const topo = Math.max(c.faixas[2].pct * 1.08, 100)
+  const x = (p: number) => Math.min(100, (p / topo) * 100)
+  // Afasta os rótulos que ficariam um em cima do outro.
+  const rot = c.faixas.map((f) => x(f.pct))
+  for (let i = 1; i < 3; i++) if (rot[i] - rot[i - 1] < 13) { const m = (13 - (rot[i] - rot[i - 1])) / 2; rot[i - 1] -= m; rot[i] += m }
   return (
-    <div class="esc" style="position:relative;height:12px;background:#eee7df;border-radius:6px;margin:12px 0 20px">
-      <div style={{ height: '100%', width: x(v.pct), background: '#245D50', borderRadius: '6px' }} />
-      {c.faixas.map((f, i) => (
-        <span key={i}>
-          <span style={{ position: 'absolute', top: '-3px', left: x(f.pct), width: '2px', height: '18px', background: '#512F2E' }} />
-          <span style={{ position: 'absolute', top: '17px', left: x(f.pct), transform: i === 0 ? 'translateX(-85%)' : i === 1 ? 'translateX(-5%)' : 'translateX(-50%)', fontSize: '9.5px', color: '#512F2E', fontWeight: 700 }}>{f.pct}%</span>
-        </span>
-      ))}
-    </div>
+    <div class="esc"><div style={{ width: x(v.pct) + '%' }} />{c.faixas.map((f, i) => <><u key={'u' + i} style={{ left: x(f.pct) + '%' }} /><em key={'e' + i} style={{ left: Math.min(95, rot[i]) + '%' }}>{fmtQtd(f.pct)}%</em></>)}</div>
   )
 }
 
@@ -37,29 +33,25 @@ export function ListaCampanhas() {
   const exib = todas.filter((c) => filtro === 'todas' || (filtro === 'ativas') === !encerrada(c, h)).sort((a, b) => b.inicio.localeCompare(a.inicio))
   return (
     <>
-      <Cabecalho titulo="Campanhas" voltarPara="mais" direita={<button class="d" onClick={() => ir('mais/campanhas/novo')}>＋ Nova</button>} />
+      <Cabecalho titulo="Campanhas" direita={<button class="d" onClick={() => ir('mais/campanhas/novo')}><Icone n="plus" t={18} />Nova</button>} />
       <div class="main">
         <div class="fchips">
           <button class={'fc' + (filtro === 'ativas' ? ' on' : '')} onClick={() => setFiltro('ativas')}>Ativas ({ativas.length})</button>
           <button class={'fc' + (filtro === 'encerradas' ? ' on' : '')} onClick={() => setFiltro('encerradas')}>Encerradas ({todas.length - ativas.length})</button>
           <button class={'fc' + (filtro === 'todas' ? ' on' : '')} onClick={() => setFiltro('todas')}>Todas</button>
         </div>
-        {dados && exib.length === 0 && <div class="vazio"><b>Nenhuma campanha aqui</b>Crie uma campanha para um parceiro, com meta e faixas de premiação.<button class="btn" onClick={() => ir('mais/campanhas/novo')}>＋ Nova campanha</button></div>}
+        {dados && exib.length === 0 && <div class="vazio"><b>Nenhuma campanha aqui</b>Crie uma campanha para um parceiro, com meta e faixas de premiação.<button class="btn" onClick={() => ir('mais/campanhas/novo')}>Nova campanha</button></div>}
         {exib.map((c) => {
-          const r = calcCampanha(c, dados!.vendas)
-          const f = r.faturado
+          const { faturado: f, lancado: l } = calcCampanha(c, dados!.vendas)
           return (
-            <button key={c.id} class="card cpa" style="width:100%;text-align:left;font:inherit;display:block" onClick={() => ir('mais/campanhas/' + c.id)}>
-              <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
-                <div><b style="font-size:16px;color:#163C35">{tituloCampanha(c, nomes.get(c.parceiroId) ?? '—')}</b>
-                  <div style="font-size:12.5px;color:#6b6460">{resumoLinhas(c)} · pago {FORMA_ROTULO[c.forma]} · {fmtData(c.inicio)} a {fmtData(c.fim)}</div></div>
-                <span class="tag" data-faixa={f.faixa}>{nomeFaixa(f.faixa)}</span>
+            <button key={c.id} class="card cpa" onClick={() => ir('mais/campanhas/' + c.id)}>
+              <div class="row" style="align-items:flex-start">
+                <div style="min-width:0"><h3>{nomes.get(c.parceiroId) ?? '—'}</h3><small class="mut">{c.nome.trim() ? c.nome.trim() + ', ' : ''}{resumoLinhas(c)}, até {fmtDiaMes(c.fim)}</small></div>
+                <b class="big2">{pctMeta(f.pct)}%</b>
               </div>
               <Escala c={c} v={f} />
-              <div class="ln"><span>Faturado</span><b>{fmtBRL(f.valor)} · {fmtPct(f.pct)}</b></div>
-              {f.faixa >= 0 ? <div class="ln"><span>A receber (faturado)</span><b style="color:#512F2E">{fmtBRL(f.premio)}</b></div>
-                : <div class="ln"><span>Falta para o start</span><b style="color:#512F2E">{fmtBRL(f.faltaProxima ?? 0)}</b></div>}
-              <div class="ln"><span>Previsão (lançado)</span><b>{fmtBRL(r.lancado.premio)}</b></div>
+              <div class="row"><span>{f.faltaProxima ? <>Faltam <b>{fmtCurto(f.faltaProxima)}</b> para o {nomeFaixa(f.faixa + 1).toLowerCase()}</> : 'Última faixa atingida'}</span>{f.faixa >= 0 && <span class="tag" data-faixa={f.faixa}>{nomeFaixa(f.faixa)}</span>}</div>
+              {(f.premio > 0 || l.premio > 0) && <div class="mut" style="margin-top:3px">{f.premio > 0 ? `Prêmio do parceiro hoje: ${fmtR(f.premio)}` : `Com o que já foi lançado: ${fmtR(l.premio)}`}</div>}
             </button>
           )
         })}
@@ -113,7 +105,7 @@ export function FormCampanha({ id }: { id: number | null }) {
 
   return (
     <>
-      <Cabecalho titulo={id ? 'Editar campanha' : 'Nova campanha'} voltarPara="mais/campanhas" direita={<button class="d" onClick={salvar}>Salvar</button>} />
+      <Cabecalho titulo={id ? 'Editar campanha' : 'Nova campanha'} voltarPara="mais/campanhas" />
       <div class="main">
         <div class="lbl" style="margin-top:4px">Parceiro</div>
         <select class="field" value={String(parceiroId)} onChange={(e) => { setParceiroId(Number((e.target as HTMLSelectElement).value) || ''); setErro('') }}>
@@ -137,52 +129,42 @@ export function FormCampanha({ id }: { id: number | null }) {
         <Seg opcoes={[['t', 'Por tonelada'], ['kg', 'Por kg'], ['L', 'Por litro']] as [FormaPag, string][]} valor={forma} onChange={setForma} />
         <div class="lbl">Faixas de premiação</div>
         {NOMES_FAIXA.map((n, i) => (
-          <div key={n} style="display:grid;grid-template-columns:1.1fr .9fr 1fr;gap:6px;align-items:center;margin-bottom:6px">
-            <b style="font-size:13px;color:#163C35">{n}</b>
-            <label class="field" style="padding:8px 10px;gap:4px"><input inputMode="decimal" aria-label={`${n} %`} value={pcts[i]} onInput={(e) => setPcts(pcts.map((p, k) => (k === i ? (e.target as HTMLInputElement).value : p)))} style="border:0;width:100%;min-width:0;font:inherit;background:transparent" /><small style="color:#8a817b">%</small></label>
-            <label class="field" style="padding:8px 10px;gap:4px"><input inputMode="decimal" aria-label={`${n} R$/${un}`} value={vals[i]} onInput={(e) => setVals(vals.map((p, k) => (k === i ? (e.target as HTMLInputElement).value : p)))} style="border:0;width:100%;min-width:0;font:inherit;background:transparent" /><small style="color:#8a817b">R$/{un}</small></label>
+          <div key={n} style="display:grid;grid-template-columns:.85fr .8fr 1.15fr;gap:7px;align-items:center;margin-bottom:7px">
+            <b style="font-size:14.5px;font-weight:640;padding-left:4px">{n}</b>
+            <label class="field" style="padding:8px 10px;gap:4px"><input inputMode="decimal" aria-label={`${n} %`} value={pcts[i]} onInput={(e) => setPcts(pcts.map((p, k) => (k === i ? (e.target as HTMLInputElement).value : p)))} style="border:0;width:100%;min-width:0;font:inherit;background:transparent" /><small style="color:var(--mut)">%</small></label>
+            <label class="field" style="padding:8px 10px;gap:4px"><input inputMode="decimal" aria-label={`${n} R$/${un}`} value={vals[i]} onInput={(e) => setVals(vals.map((p, k) => (k === i ? (e.target as HTMLInputElement).value : p)))} style="border:0;width:100%;min-width:0;font:inherit;background:transparent" /><small style="color:var(--mut)">R$/{un}</small></label>
           </div>
         ))}
-        {metaN > 0 && <div class="okb">{NOMES_FAIXA.map((n, i) => `${i === 0 ? 'Start' : i === 1 ? 'Cheio' : 'Extra'}: `).map((t, i) => <span key={i}>{i > 0 ? ' · ' : ''}{t}<b>{fmtBRL((metaN * (nPct[i] || 0)) / 100)}</b></span>)}
-          <div style="font-size:12px;color:#4b4541;margin-top:4px">Meta em R$ faturado. O prêmio sai da quantidade real, em {un}.</div></div>}
+        {metaN > 0 && <div class="okb">{NOMES_FAIXA.map((n, i) => `${i === 0 ? 'Start' : i === 1 ? 'Cheio' : 'Extra'}: `).map((t, i) => <span key={i}>{i > 0 ? ', ' : ''}{t}<b>{fmtBRL((metaN * (nPct[i] || 0)) / 100)}</b></span>)}
+          <div class="mut" style="margin-top:4px">Meta em R$ faturado. O prêmio sai da quantidade real, em {un}.</div></div>}
         {erro && <div class="aviso">{erro}</div>}
         <button class="btn" onClick={salvar}>{id ? 'Salvar campanha' : 'Criar campanha'}</button>
         {id && <button class="lnk perigo" onClick={() => setExcluir(true)}>Excluir campanha</button>}
       </div>
       <Folha aberto={excluir} fechar={() => setExcluir(false)}>
         <h2>Excluir esta campanha?</h2>
-        <div style="font-size:13px;color:#6b6460;margin-bottom:8px">As vendas não são afetadas.</div>
-        <button class="btn" style="background:#9b2c2c" onClick={apagar}>Excluir</button>
+        <div class="mut" style="margin:0 4px 8px">As vendas não são afetadas.</div>
+        <button class="btn" style="background:var(--perigo);color:#fff" onClick={apagar}>Excluir</button>
         <button class="btn2" onClick={() => setExcluir(false)}>Cancelar</button>
       </Folha>
     </>
   )
 }
 
-function Caixa({ titulo, v, c, tracejada }: { titulo: string; v: Visao; c: Campanha; tracejada?: boolean }) {
-  return (
-    <div style={{ flex: 1, minWidth: 0, borderRadius: '14px', padding: '10px 11px', background: tracejada ? '#fff' : '#EAF1EC', border: tracejada ? '1.5px dashed #BFAE9F' : '1.5px solid #6B977F' }}>
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#245D50">{titulo}</div>
-      <div style="font-size:15px;font-weight:800;color:#163C35;margin:2px 0">{fmtBRL(v.valor)}</div>
-      <div style="font-size:11.5px;color:#4b4541;line-height:1.35">{fmtPct(v.pct)} da meta<br />{unQ(v, c.forma)} · <b>{nomeFaixa(v.faixa)}</b></div>
-      <div style="font-size:15px;font-weight:800;color:#512F2E;margin-top:4px">{tracejada ? 'Previsão' : 'A receber'}<br />{fmtBRL(v.premio)}</div>
-    </div>
-  )
-}
-
 export function DetalheCampanha({ id }: { id: number }) {
+  useCorDoTopo(true)
   const dados = useLive(async () => ({ c: await db.campanhas.get(id), vendas: await db.vendas.toArray(), parceiros: await db.parceiros.toArray(), produtos: await db.produtos.toArray() }), [id])
   const [lista, setLista] = useState(false)
   const [card, setCard] = useState<{ blob: Blob; url: string } | null>(null)
   const [mostrarNome, setMostrarNome] = useState(true)
   const [gerando, setGerando] = useState(false)
-  if (!dados) return <><Cabecalho titulo="Campanha" voltarPara="mais/campanhas" /><div class="main"><div class="vazio">Carregando…</div></div></>
+  if (!dados) return <div class="main cheia"><div class="hero" style="height:290px" /></div>
   const { c } = dados
   if (!c) return <><Cabecalho titulo="Campanha" voltarPara="mais/campanhas" /><div class="main"><div class="vazio"><b>Campanha não encontrada</b></div></div></>
   const nome = dados.parceiros.find((p) => p.id === c.parceiroId)?.nome ?? '—'
   const r = calcCampanha(c, dados.vendas)
   const un = FORMA_UN[c.forma]
-  const vendasC = dados.vendas.filter((v) => v.parceiroId === c.parceiroId && v.data >= c.inicio && v.data <= c.fim && (c.linhas.length === 0 || c.linhas.includes(v.linha))).sort((a, b) => b.data.localeCompare(a.data))
+  const vendasC = vendasDaCampanha(c, dados.vendas).sort((a, b) => b.data.localeCompare(a.data))
   const prod = new Map(dados.produtos.map((p) => [p.id!, p]))
   const fazerCard = async (mostrar: boolean) => {
     setGerando(true)
@@ -190,49 +172,64 @@ export function DetalheCampanha({ id }: { id: number }) {
   }
   const abrirCard = () => fazerCard(mostrarNome)
   const nomeArq = `Card campanha ${nome}${c.nome.trim() ? ' ' + c.nome.trim() : ''}.png`
+  const f = r.faturado, l = r.lancado, prox = c.faixas[f.faixa + 1], aFaturar = l.valor - f.valor
+  const h = hoje(), dias = difDias(h, c.fim)
+  // Estimativa do prêmio na próxima faixa: mantém o mesmo valor por unidade do que já foi faturado.
+  const estimado = prox && f.valor > 0 && f.qtd > 0 && f.foraDaForma === 0 ? ((f.qtd * ((c.meta * prox.pct) / 100)) / f.valor) * prox.valor : null
+  const curto = (i: number) => nomeFaixa(i).toLowerCase()
   return (
     <>
-      <Cabecalho titulo="Campanha" voltarPara="mais/campanhas" direita={<button class="d" onClick={() => ir(`mais/campanhas/${id}/editar`)}>Editar</button>} />
-      <div class="main">
-        <div style="font-size:18px;font-weight:800;color:#163C35;margin-top:2px">{nome}</div>
-        <div style="font-size:12.5px;color:#6b6460">{c.nome.trim() ? c.nome.trim() + ' · ' : ''}{resumoLinhas(c)} · pago {FORMA_ROTULO[c.forma]}<br />{fmtData(c.inicio)} a {fmtData(c.fim)} · meta {fmtBRL(c.meta)}</div>
-        <Escala c={c} v={r.faturado} />
-        <div style="display:flex;gap:8px">
-          <Caixa titulo="Faturado · vale o prêmio" v={r.faturado} c={c} />
-          <Caixa titulo="Lançado · previsão" v={r.lancado} c={c} tracejada />
+      <div class="main cheia">
+        <div class="hero cp">
+          <div class="topo"><button class="bk" aria-label="Voltar" onClick={() => voltar('mais/campanhas')}><Icone n="arrow-left" t={25} /></button><button class="pill" onClick={() => ir(`mais/campanhas/${id}/editar`)}>Editar</button></div>
+          <div class="nm">{nome}</div>
+          <div class="sub">{c.nome.trim() || 'Campanha'}, {resumoLinhas(c)}, de {fmtDiaMes(c.inicio)} a {fmtDiaMes(c.fim)}</div>
+          <div class="pc"><div class="num">{pctMeta(f.pct)}%</div><div class="rt"><b>{fmtCurto(f.valor)}</b><small>faturados de {fmtCurto(c.meta)}</small></div></div>
+          <Escala c={c} v={f} />
         </div>
-        <div class="card" style="padding:8px 10px">
-          <table class="tb" style="width:100%;border-collapse:collapse;font-size:12.5px">
-            <thead><tr style="font-size:10.5px;text-transform:uppercase;color:#245D50;text-align:right"><th style="text-align:left">Faixa</th><th>Valor</th><th>R$/{un}</th><th>Faturado</th></tr></thead>
-            <tbody>
-              {c.faixas.map((f, i) => {
-                const alvo = (c.meta * f.pct) / 100
-                return (
-                  <tr key={i} style="text-align:right;border-top:1px solid #f0ebe5">
-                    <td style="text-align:left;padding:5px 3px;font-weight:700;color:#163C35">{NOMES_FAIXA[i]} {f.pct}%</td>
-                    <td>{fmtBRL(alvo)}</td><td>{fmtQtd(f.valor)}</td>
-                    <td>{r.faturado.faixa >= i ? <span class="tag">✓ {r.faturado.faixa === i ? 'atual' : 'atingida'}</span> : <span class="tag" style="background:#F3E9DF;color:#512F2E">falta {fmtBRL(alvo - r.faturado.valor)}</span>}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div class="corpo">
+          <section class="yel">
+            {prox ? <b>Faltam {fmtCurto(f.faltaProxima ?? 0)} para o {curto(f.faixa + 1)}</b> : <b>Última faixa atingida</b>}
+            <span>{f.faixa < 0 ? (estimado ? `Ao chegar lá, o prêmio do parceiro é de cerca de ${fmtR(Math.round(estimado / 10) * 10)}.` : `O prêmio começa em ${fmtQtd(c.faixas[0].pct)}% da meta.`)
+              : prox && estimado ? `O prêmio do parceiro passa de ${fmtR(f.premio)} para cerca de ${fmtR(Math.round(estimado / 10) * 10)}.` : `Prêmio do parceiro hoje: ${fmtR(f.premio)}.`}
+              {dias >= 0 && c.inicio <= h && dias <= 60 ? (dias === 0 ? ' Hoje é o último dia.' : dias === 1 ? ' Falta 1 dia.' : ` Faltam ${dias} dias.`) : dias < 0 ? ' Campanha encerrada.' : ''}</span>
+          </section>
+          <section class="cartao" id="faixas" style="margin-top:12px">
+            {c.faixas.map((x, i) => {
+              const ok = f.faixa >= i, nx = f.faixa + 1 === i
+              return (
+                <div class={'fx' + (ok ? ' ok' : nx ? ' nx' : '')} key={i}>
+                  <span><Icone n={ok ? 'check' : nx ? 'target' : 'lock'} t={18} /></span>
+                  <div><b>{NOMES_FAIXA[i]}</b><small>{fmtQtd(x.pct)}% da meta, {fmtCurto((c.meta * x.pct) / 100)}</small></div>
+                  <div class="v"><b>{fmtR(x.valor)} por {un}</b><small>{f.faixa === i ? `Hoje: ${fmtR(f.premio)}` : ok ? 'Atingida' : `Faltam ${fmtCurto((c.meta * x.pct) / 100 - f.valor)}`}</small></div>
+                </div>
+              )
+            })}
+          </section>
+          <section class="card">
+            <div class="row"><h3>Faturado até agora</h3><b>{unQ(f, c.forma)}</b></div>
+            <p class="mut" style="margin-top:3px">Sem média de preço: o prêmio é essa quantidade vezes o valor da faixa atingida. A faixa maior substitui a menor.</p>
+          </section>
+          {aFaturar > 0.005 && (
+            <section class="card" id="a-faturar">
+              <div class="row"><h3>Lançado e ainda não faturado</h3><b>{fmtCurto(aFaturar)}</b></div>
+              <p class="mut" style="margin-top:3px">Se tudo faturar, a campanha chega a {pctMeta(l.pct)}%{l.premio > 0 ? ` e o prêmio vai a ${fmtR(l.premio)}` : ''}.</p>
+            </section>
+          )}
+          {l.foraDaForma > 0 && <div class="aviso">{l.foraDaForma} {l.foraDaForma === 1 ? 'venda está' : 'vendas estão'} em unidade que não dá para somar em {un} (conta no valor em R$, mas não na quantidade).</div>}
+          <div class="two"><button class="btn" id="btn-card" onClick={abrirCard}><Icone n="image" t={20} />Card</button><button class="btn2" onClick={() => ir('mais/relatorios/campanha/' + id)}><Icone n="file-text" t={20} />PDF</button></div>
+          <button class="lnk" onClick={() => setLista(!lista)}>{lista ? 'Esconder vendas' : `Ver vendas da campanha (${vendasC.length})`}</button>
+          {lista && vendasC.length > 0 && <section class="cartao" id="vendas-campanha">{vendasC.map((v) => (
+            <div class="vd" key={v.id}><button class="ab" onClick={() => ir('lancar/editar/' + v.id)}>
+              <span style="min-width:0"><b>{nomeProduto(prod.get(v.produtoId))}</b><small>{fmtDiaMes(v.data)}, {fmtQtd(v.quantidade)} {v.unidade}</small></span>
+              <span class="v"><b>{fmtR(v.quantidade * v.precoDesconto)}</b><small class={v.faturado ? '' : 'pend'}>{v.faturado ? 'Faturada' : 'A faturar'}</small></span></button></div>
+          ))}</section>}
         </div>
-        <div class="nota">Sem média de preço: o prêmio é a quantidade real faturada ({unQ(r.faturado, c.forma)}) × o valor da faixa atingida ({r.faturado.faixa >= 0 ? `R$ ${fmtQtd(c.faixas[Math.max(0, r.faturado.faixa)].valor)}/${un}` : 'ainda abaixo do start'}). A faixa maior substitui a menor.</div>
-        {(r.lancado.foraDaForma > 0) && <div class="aviso">{r.lancado.foraDaForma} {r.lancado.foraDaForma === 1 ? 'venda está' : 'vendas estão'} em unidade que não dá para somar em {un} (conta no valor em R$, mas não na quantidade).</div>}
-        <button class="btn" id="btn-card" onClick={abrirCard}>📲 Card para WhatsApp</button>
-        <button class="btn2" style="margin-top:8px" onClick={() => setLista(!lista)}>{lista ? 'Esconder vendas' : `Ver vendas da campanha (${vendasC.length})`}</button>
-        {lista && vendasC.map((v) => (
-          <div class="item" key={v.id} style="cursor:default">
-            <div style="flex:1"><div style="display:flex;justify-content:space-between;gap:8px"><b>{nomeProduto(prod.get(v.produtoId))}</b><b>{fmtBRL(v.quantidade * v.precoDesconto)}</b></div>
-              <span class="s">{fmtData(v.data)} · {fmtQtd(v.quantidade)} {v.unidade} · {v.faturado ? 'faturado' : 'a faturar'}</span></div>
-          </div>
-        ))}
       </div>
       <Folha aberto={!!card} fechar={() => { if (card) URL.revokeObjectURL(card.url); setCard(null) }}>
         <h2>Card para o WhatsApp</h2>
-        <div style="font-size:12.5px;color:#6b6460;margin-bottom:8px">Só percentuais e quantidade, sem valores em R$.</div>
-        {card && <img id="card-img" src={card.url} alt="Card da campanha" style="width:100%;border-radius:10px;border:1px solid #e2dbd3" />}
+        <div class="mut" style="margin:0 4px 8px">Só percentuais e quantidade, sem valores em R$.</div>
+        {card && <img id="card-img" src={card.url} alt="Card da campanha" style="width:100%;border-radius:10px;border:1px solid var(--ln)" />}
         <Interruptor rotulo="Mostrar o nome do parceiro" ligado={mostrarNome} onChange={(v) => { setMostrarNome(v); fazerCard(v) }} />
         {card && <div style="margin-top:8px"><EntregaArquivo blob={card.blob} nome={nomeArq} tipo="image/png" /></div>}
         <button class="lnk" onClick={() => { if (card) URL.revokeObjectURL(card.url); setCard(null) }}>Fechar</button>
@@ -242,26 +239,3 @@ export function DetalheCampanha({ id }: { id: number }) {
   )
 }
 
-/** Card do Painel: campanhas em andamento. */
-export function CardCampanhas() {
-  const dados = useLive(async () => ({ campanhas: await db.campanhas.toArray(), vendas: await db.vendas.toArray(), parceiros: await db.parceiros.toArray() }), [])
-  const h = hoje()
-  const ativas = (dados?.campanhas ?? []).filter((c) => !encerrada(c, h))
-  if (!dados || ativas.length === 0) return null
-  const nomes = new Map(dados.parceiros.map((p) => [p.id!, p.nome]))
-  return (
-    <div class="card" id="card-campanhas" style="padding-top:9px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><span class="k">Campanhas ativas</span><button class="lnk" style="width:auto;margin:0;font-size:13px" onClick={() => ir('mais/campanhas')}>Ver todas ›</button></div>
-      {ativas.map((c) => {
-        const r = calcCampanha(c, dados.vendas)
-        return (
-          <button key={c.id} class="al" style="width:100%;text-align:left;font:inherit;background:none;border:0;display:flex;justify-content:space-between;gap:8px;align-items:flex-start" onClick={() => ir('mais/campanhas/' + c.id)}>
-            <span><b style="display:block">{tituloCampanha(c, nomes.get(c.parceiroId) ?? '—')}</b>
-              <span style="font-size:12.5px;color:#6b6460">{fmtPct(r.faturado.pct)} faturado · {fmtPct(r.lancado.pct)} lançado{r.faturado.faixa < 0 ? ` · faltam ${fmtBRL(r.faturado.faltaProxima ?? 0)}` : ''}</span></span>
-            <span style="text-align:right"><span class="tag" style="display:inline-block">{nomeFaixa(r.faturado.faixa)}</span><b style="display:block;margin-top:2px">{fmtBRL(r.faturado.premio)}</b></span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}

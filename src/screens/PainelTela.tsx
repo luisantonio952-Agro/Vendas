@@ -1,142 +1,158 @@
-import { useState } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import { db, ANO } from '../db'
 import { ir, useLive } from '../hooks'
-import { Cabecalho, Seg } from '../ui'
-import { CardCampanhas } from './Campanhas'
-import { calcularPainel, type ItemBarra, type Painel } from '../painel'
-import { MESES, MESES_CURTOS, fmtBRL, fmtData, fmtInt, fmtPct, hoje } from '../lib'
+import { Atalho, Barra, Seg, useCorDoTopo } from '../ui'
+import { Icone, type NomeIcone } from '../icones'
+import { Lavoura } from '../LavouraTela'
+import { calcularPainel, type Alerta, type ItemBarra, type Painel } from '../painel'
+import { MESES, MESES_CURTOS, difDias, fmtCurto, fmtDiaMes, fmtInt, fmtPct, hoje, partesValor } from '../lib'
+import { situacaoBackup } from '../backup'
 
+/** Colunas do ano: budget ao fundo, vendido na frente e um traço para 2026. Tocar no mês mostra os valores. */
 function Grafico({ p }: { p: Painel }) {
-  const W = 330, H = 190, L = 36, T = 10, R = 12, B = 24
-  const pw = W - L - R, ph = H - T - B
-  const todos = [...p.series.budget, ...p.series.h2025, ...p.series.h2026, ...(p.series.real.filter((v) => v !== null) as number[])]
-  const max = Math.max(1, ...todos) / 1000
-  const passo = [50, 100, 200, 250, 500, 1000, 2000].find((s) => max / s <= 4.5) ?? 5000
-  const topo = Math.ceil(max / passo) * passo
-  const x = (i: number) => L + (pw * i) / 11
-  const y = (v: number) => T + ph * (1 - v / 1000 / topo)
-  const linha = (vals: (number | null)[]) => vals.map((v, i) => (v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(' ')
-  const grade = []
-  for (let v = 0; v <= topo; v += passo) grade.push(v)
-  const ultimo = p.mesRef - 1
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Gráfico mês a mês: budget 2027, realizado 2027, 2026 e 2025" font-family="inherit" font-size="9.5">
-      {grade.map((v) => (
-        <g key={v}>
-          <line x1={L} x2={W - R} y1={y(v * 1000)} y2={y(v * 1000)} stroke="#e6dfd7" />
-          <text x={L - 5} y={y(v * 1000) + 3} text-anchor="end" fill="#8a817b">{fmtInt(v)}</text>
-        </g>
-      ))}
-      {MESES_CURTOS.map((m, i) => <text key={m} x={x(i)} y={H - 8} text-anchor="middle" fill="#8a817b">{m[0]}</text>)}
-      <rect x={x(ultimo) - 6} y={T} width="12" height={ph} fill="#245D50" opacity=".07" />
-      <polyline data-serie="2025" points={linha(p.series.h2025)} fill="none" stroke="#BFAE9F" stroke-width="1.8" stroke-linejoin="round" />
-      <polyline data-serie="2026" points={linha(p.series.h2026)} fill="none" stroke="#512F2E" stroke-width="1.8" stroke-linejoin="round" />
-      <polyline data-serie="budget" points={linha(p.series.budget)} fill="none" stroke="#245D50" stroke-width="2.2" stroke-dasharray="5 4" stroke-linejoin="round" />
-      <polyline data-serie="real" points={linha(p.series.real)} fill="none" stroke="#6B977F" stroke-width="3.2" stroke-linejoin="round" />
-      {p.series.real[ultimo] !== null && <circle cx={x(ultimo)} cy={y(p.series.real[ultimo] as number)} r="4.5" fill="#6B977F" stroke="#fff" stroke-width="2" />}
-    </svg>
-  )
-}
-
-function Barras({ itens, vazio }: { itens: ItemBarra[]; vazio: string }) {
-  if (itens.length === 0) return <div class="nota" style="margin-top:8px">{vazio}</div>
-  return (
-    <>
-      {itens.map((i) => (
-        <div key={i.nome}>
-          <div class="lb"><b>{i.nome}</b><span>{fmtBRL(i.realizado)} / {fmtBRL(i.budget)} · <b>{i.budget > 0 ? fmtPct(i.pct) : '—'}</b></span></div>
-          <div class="hb"><div style={{ width: Math.min(100, i.pct) + '%', background: i.abaixo ? '#BFAE9F' : '#245D50' }} /></div>
-        </div>
-      ))}
-    </>
-  )
-}
-
-export function PainelTela() {
-  const dados = useLive(async () => {
-    const [vendas, budgetMensal, historico, parceiros] = await Promise.all([db.vendas.toArray(), db.budgetMensal.toArray(), db.historico.toArray(), db.parceiros.toArray()])
-    return { vendas, budgetMensal, historico, parceiros }
-  }, [])
-  const [visao, setVisao] = useState<'linha' | 'parceiro'>('linha')
-  const [todosAlertas, setTodosAlertas] = useState(false)
-
-  if (!dados) return <><Cabecalho titulo={`Painel ${ANO}`} /><div class="main"><div class="vazio">Carregando…</div></div></>
-  const p = calcularPainel({ ...dados, nomes: new Map(), hoje: hoje() })
-  const refCurta = fmtData(p.ref).slice(0, 5)
-
-  if (p.semBudget && dados.vendas.length === 0) {
-    return (
-      <>
-        <Cabecalho titulo={`Painel ${ANO}`} />
-        <div class="main"><div class="vazio"><b>O painel começa aqui</b>Carregue o budget e lance a primeira venda para ver o acompanhamento.
-          <button class="btn" onClick={() => ir('mais/importar-budget')}>Carregar planilha de budget</button></div></div>
-      </>
-    )
+  const [mes, setMes] = useState(p.mesRef)
+  const W = 326, H = 190, E = 36, base = H - 24, passoX = (W - E) / 12
+  const max = Math.max(1000, ...p.series.budget, ...p.series.h2026, ...p.series.real.map((v) => v ?? 0))
+  const passo = [500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 250000, 500000, 1e6, 2e6].find((s) => max / s <= 3.2) ?? 5e6
+  const h = (v: number) => (v / (max * 1.04)) * (base - 10)
+  const coluna = (x: number, larg: number, v: number, cor: string, serie: string) => {
+    const a = Math.max(0, h(v)), r = Math.min(4, a)
+    return a > 0 && <path data-serie={serie} d={`M${x} ${base}v${-(a - r)}q0 ${-r} ${r} ${-r}h${larg - 2 * r}q${r} 0 ${r} ${r}v${a - r}z`} fill={cor} />
   }
-
-  const marca = p.budgetAno > 0 ? Math.min(100, (p.budgetAcumulado / p.budgetAno) * 100) : 0
-  const marcaMes = p.diasNoMes > 0 ? (p.diaRef / p.diasNoMes) * 100 : 0
-  const alertas = todosAlertas ? p.alertas : p.alertas.slice(0, 4)
-
+  const m = mes - 1, real = p.series.real[m]
   return (
     <>
-      <Cabecalho titulo={`Painel ${ANO}`} direita={<span class="d">{p.preInicio ? 'início do ano' : 'até ' + refCurta}</span>} />
-      <div class="main">
-        {p.semBudget && <div class="aviso">Ainda não há budget neste aparelho. <button class="lnk" style="margin-top:4px" onClick={() => ir('mais/importar-budget')}>Carregar planilha de budget</button></div>}
-
-        <div class="card" style="margin-top:0">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span class="k">Resumo do ano</span><span class="pct">{fmtPct(p.pctAno)}</span></div>
-          <div class="big">{fmtBRL(p.realizadoAno)}</div>
-          <div style="font-size:13px;color:#6b6460">realizado de {fmtBRL(p.budgetAno)} de budget</div>
-          <div class="bar"><div style={{ width: Math.min(100, p.pctAno) + '%' }} />{!p.preInicio && <span class="mk" style={{ left: marca + '%' }} />}</div>
-          {!p.preInicio && <div style="font-size:11.5px;color:#512F2E">| = budget acumulado até {MESES[p.mesRef - 1].slice(0, 3).toLowerCase()}.: {fmtBRL(p.budgetAcumulado)}</div>}
-          <div class="ln" style="margin-top:6px"><span>Saldo do ano</span><b>{fmtBRL(p.saldoAno)}</b></div>
-          <div class="ln"><span>Projeção p/ dezembro</span><b>{p.projecao === null ? '—' : `${fmtBRL(p.projecao)} (${fmtInt(p.projecaoPct ?? 0)}%)`}</b></div>
-          <div class="nota">Projeção: o que já vendeu mais o restante do budget, no mesmo ritmo que você está tendo em relação ao esperado até hoje.</div>
-        </div>
-
-        <div class="grid2">
-          <div class="mini"><div class="k">Faturado</div><div class="v">{fmtBRL(p.faturado)}</div><div class="s">{p.realizadoAno > 0 ? fmtInt((p.faturado / p.realizadoAno) * 100) : 0}% do realizado</div></div>
-          <div class="mini"><div class="k">A faturar</div><div class="v" style="color:#512F2E">{fmtBRL(p.aFaturar)}</div><div class="s">{p.nAFaturar} {p.nAFaturar === 1 ? 'venda' : 'vendas'}</div></div>
-          <div class="mini" style="grid-column:span 2"><div class="k">Desconto concedido no ano</div><div class="v">{fmtBRL(p.descontoAno)} <span style="font-size:13px;color:#6b6460;font-weight:500">· {fmtPct(p.descontoPct)} em média</span></div></div>
-        </div>
-
-        <CardCampanhas />
-
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center"><span class="k">Mês atual · {MESES[p.mesRef - 1]}</span><span class="pct b">{fmtPct(p.pctMes)}</span></div>
-          <div class="ln" style="margin-top:6px"><span>Budget do mês</span><b>{fmtBRL(p.budgetMes)}</b></div>
-          <div class="ln"><span>Realizado</span><b>{fmtBRL(p.realizadoMes)}</b></div>
-          <div class="bar"><div style={{ width: Math.min(100, p.pctMes) + '%' }} />{!p.preInicio && <span class="mk" style={{ left: marcaMes + '%' }} />}</div>
-          <div class="ln"><span>Falta no mês</span><b style="color:#512F2E">{fmtBRL(p.faltaMes)}</b></div>
-          {!p.preInicio && <div class="nota">{p.diasRestantes} {p.diasRestantes === 1 ? 'dia restante' : 'dias restantes'}{p.faltaMes > 0 && p.diasRestantes > 0 ? ` · ${fmtBRL(p.porDiaParaFechar)}/dia para fechar` : ''}</div>}
-        </div>
-
-        <div class="card">
-          <div class="k" style="margin-bottom:4px">Mês a mês (R$ mil)</div>
-          <Grafico p={p} />
-          <div class="leg"><span><i style="background:#6B977F;height:4px" />Realizado {ANO}</span><span><i style="background:repeating-linear-gradient(90deg,#245D50 0 5px,transparent 5px 8px)" />Budget {ANO}</span><span><i style="background:#512F2E" />2026</span><span><i style="background:#BFAE9F" />2025</span></div>
-          <button class="lnk" style="text-align:left;margin-top:6px;font-size:13px" onClick={() => ir('mais/budget')}>Editar histórico 2025/26 e budget</button>
-        </div>
-
-        <div style="margin:12px 0 0"><Seg opcoes={[['linha', 'Por linha'], ['parceiro', 'Por parceiro']]} valor={visao} onChange={setVisao} /></div>
-        <div class="card" style="padding-top:6px">
-          {visao === 'linha' ? <Barras itens={p.porLinha} vazio="Sem budget por linha." /> : <Barras itens={p.porParceiro} vazio="Nenhum parceiro com budget ou vendas." />}
-          <div class="nota" style="margin-top:8px">Barra clara = abaixo do ritmo esperado.</div>
-        </div>
-
-        <div class="card" style="padding-top:9px">
-          <div class="k" style="margin-bottom:2px">Alertas</div>
-          {p.alertas.length === 0 && <div class="nota" style="font-size:13px;margin-top:6px">Tudo certo por enquanto: nada abaixo do ritmo e nenhuma venda antiga sem faturar.</div>}
-          {alertas.map((a, i) => (
-            <div class="al" key={i}>
-              <span class="ic">{a.tipo === 'faturar' ? '⏱' : '!'}</span>
-              <span><b>{a.texto.forte}</b>{a.texto.resto}{a.irPara && <> <button class="lnk" style="display:inline;width:auto;margin:0;font-size:13px" onClick={() => ir(a.irPara!)}>Ver</button></>}</span>
-            </div>
-          ))}
-          {p.alertas.length > 4 && <button class="lnk" onClick={() => setTodosAlertas(!todosAlertas)}>{todosAlertas ? 'Mostrar menos' : `Ver todos (${p.alertas.length})`}</button>}
-        </div>
+      <svg class="graf" viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`Vendido, budget e 2026, mês a mês. Toque em um mês para ver os valores.`}>
+        {Array.from({ length: Math.floor(max / passo) + 1 }, (_, i) => i * passo).map((v) => (
+          <g key={v}><line x1={E} x2={W} y1={base - h(v)} y2={base - h(v)} stroke="var(--grid)" /><text x={E - 5} y={base - h(v) + 4} text-anchor="end">{fmtInt(v / 1000)}</text></g>
+        ))}
+        {MESES.map((nome, i) => {
+          const x = E + i * passoX, lg = passoX - 5
+          return (
+            <g key={nome} role="button" tabIndex={0} aria-label={nome} style="cursor:pointer;outline-offset:-2px" onClick={() => setMes(i + 1)} onKeyDown={(e) => { if (e.key === 'Enter') setMes(i + 1) }}>
+              <rect x={x} y="0" width={passoX} height={H} rx="6" fill={i === m ? 'var(--soft)' : 'transparent'} opacity=".6" />
+              {coluna(x + 2.5, lg, p.series.budget[i], 'var(--ghost)', 'budget')}
+              {coluna(x + 2.5 + lg * 0.21, lg * 0.58, p.series.real[i] ?? 0, 'var(--vd)', 'real')}
+              {p.series.h2026[i] > 0 && <line data-serie="2026" x1={x + 1.5} x2={x + passoX - 1.5} y1={base - h(p.series.h2026[i])} y2={base - h(p.series.h2026[i])} stroke="var(--mk)" stroke-width="2.4" />}
+              <text x={x + passoX / 2} y={H - 7} text-anchor="middle" class={i === m ? 'sel' : ''}>{MESES_CURTOS[i][0]}</text>
+            </g>
+          )
+        })}
+      </svg>
+      <div class="det" id="det-mes">
+        <div style="grid-column:span 2"><b>{MESES[m]}</b></div>
+        <div><span>Vendido</span><b>{real === null ? 'ainda não' : fmtCurto(real)}</b></div>
+        <div><span>Budget</span><b>{fmtCurto(p.series.budget[m])}</b></div>
+        <div><span>2026</span><b>{fmtCurto(p.series.h2026[m])}</b></div>
+        <div><span>2025</span><b>{fmtCurto(p.series.h2025[m])}</b></div>
       </div>
     </>
+  )
+}
+
+/** Linha de ranking: nome, barra com a marca do esperado e valores. */
+export function LinhaRitmo({ i, onClick }: { i: ItemBarra; onClick?: () => void }) {
+  const miolo = (
+    <>
+      <div class="n"><b>{i.nome}</b>{i.abaixo && <span class="tag a">Abaixo do ritmo</span>}<span>{i.budget > 0 ? fmtInt(i.pct) + '%' : ''}</span></div>
+      <Barra pct={i.budget > 0 ? i.pct : 0} marca={i.esperadoPct} baixo={i.abaixo} />
+      <small>{i.budget > 0 ? `${fmtCurto(i.realizado)} de ${fmtCurto(i.budget)}` : `${fmtCurto(i.realizado)}, sem budget`}</small>
+    </>
+  )
+  return onClick ? <button type="button" class="lr" onClick={onClick}>{miolo}</button> : <div class="lr">{miolo}</div>
+}
+
+const ICONE_ALERTA: Record<Alerta['tipo'], NomeIcone> = { parceiro: 'phone-off', faturar: 'clock', campanha: 'trophy', linha: 'trending-down' }
+
+export function PainelTela() {
+  useCorDoTopo(true)
+  const dados = useLive(async () => {
+    const [vendas, budgetMensal, historico, parceiros, campanhas] = await Promise.all([db.vendas.toArray(), db.budgetMensal.toArray(), db.historico.toArray(), db.parceiros.toArray(), db.campanhas.toArray()])
+    return { vendas, budgetMensal, historico, parceiros, campanhas }
+  }, [])
+  const bkp = useLive(() => situacaoBackup(), [])
+  const [visao, setVisao] = useState<'parceiro' | 'linha'>('parceiro')
+  const [todos, setTodos] = useState(false)
+  const p = useMemo(() => dados && calcularPainel({ ...dados, hoje: hoje() }), [dados])
+  if (!p || !dados) return <div class="main cheia"><div class="hero" style="height:420px" /></div>
+
+  const [n, un] = partesValor(p.realizadoAno, 3)
+  const dif = p.realizadoAno - p.esperadoAteHoje
+  const vazio = p.semBudget && dados.vendas.length === 0
+  const alertas = todos ? p.alertas : p.alertas.slice(0, 3)
+  const itens = visao === 'linha' ? p.porLinha : [...p.porParceiro].sort((a, b) => Number(b.budget > 0) - Number(a.budget > 0) || a.pct - b.pct || b.budget - a.budget)
+
+  return (
+    <div class="main cheia">
+      <div class="hero">
+        <div class="hh"><span>Vendas {ANO}</span>
+          {bkp && <button id="faixa-backup" onClick={() => ir(bkp.ok ? 'mais/backup-auto' : 'mais/backup')}><Icone n={bkp.ok ? 'shield-check' : 'shield-alert'} t={16} />{bkp.curto}</button>}
+        </div>
+        <div class="num" id="total-ano">R$ {n} {un && <em>{un}</em>}</div>
+        <div class="sub">{p.semBudget ? 'vendidos no ano, ainda sem meta' : `${fmtInt(p.pctAno)}% da meta de ${fmtCurto(p.budgetAno)}`}</div>
+        <div class="gap">{p.semBudget ? 'Carregue o budget para acompanhar o ritmo' : p.preInicio ? `O ano começa em ${difDias(hoje(), p.ref)} ${difDias(hoje(), p.ref) === 1 ? 'dia' : 'dias'}`
+          : Math.abs(dif) < 500 ? 'No ritmo esperado até hoje' : <><b>{fmtCurto(Math.abs(dif))} {dif < 0 ? 'abaixo' : 'acima'}</b> do esperado até hoje</>}</div>
+        <Lavoura pct={p.pctAno} esperado={p.preInicio || p.semBudget ? null : (p.esperadoAteHoje / p.budgetAno) * 100} />
+      </div>
+      <div class="corpo">
+        <p class="cap">Cada fileira é 5% da meta.{!p.preInicio && !p.semBudget && ' A bandeira marca onde você deveria estar hoje.'}</p>
+        {p.semBudget && (
+          <div class="card" style="margin-top:0">
+            <h3>{vazio ? 'Comece carregando o seu budget' : 'Falta o budget neste aparelho'}</h3>
+            <p class="mut" style="margin-top:3px">A planilha traz os parceiros, as metas por mês e o histórico.</p>
+            <button class="btn" onClick={() => ir('mais/importar-budget')}>Carregar planilha de budget</button>
+            {vazio && <button class="lnk" onClick={() => ir('mais/restaurar')}>Tenho um backup para restaurar</button>}
+          </div>
+        )}
+
+        {!p.semBudget && (
+          <section class="card" id="card-mes" style="margin-top:0">
+            <div class="row"><h3>{MESES[p.mesRef - 1]}</h3><b class="big2">{fmtInt(p.pctMes)}%</b></div>
+            <Barra pct={p.pctMes} marca={p.preInicio ? null : (p.diaRef / p.diasNoMes) * 100} />
+            <div class="row s"><span>{fmtCurto(p.realizadoMes, 3)} de {fmtCurto(p.budgetMes, 3)}</span></div>
+            {!p.preInicio && <div class="tip">{p.faltaMes <= 0 ? 'Meta do mês batida' : p.diasRestantes === 0 ? <>Faltam <b>{fmtCurto(p.faltaMes)}</b> e hoje é o último dia</>
+              : <>Faltam <b>{fmtCurto(p.faltaMes)}</b> em {p.diasRestantes} {p.diasRestantes === 1 ? 'dia' : 'dias'}, ou {fmtCurto(p.porDiaParaFechar)} por dia</>}</div>}
+          </section>
+        )}
+
+        {p.alertas.length > 0 && (
+          <>
+            <h2>Pede sua atenção <span class="cnt">{p.alertas.length}</span></h2>
+            <section class="lista" id="alertas">
+              {alertas.map((a, i) => <Atalho key={i} icone={ICONE_ALERTA[a.tipo]} titulo={a.titulo} sub={a.sub} onClick={a.irPara ? () => ir(a.irPara!) : undefined} />)}
+              {p.alertas.length > 3 && <button style="justify-content:center;color:var(--vd);font-weight:660" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver todos (${p.alertas.length})`}</button>}
+            </section>
+          </>
+        )}
+
+        {!vazio && (
+          <div class="tres">
+            <div><small>Faturado</small><b>{fmtCurto(p.faturado)}</b></div>
+            <button onClick={() => ir('vendas/a-faturar')}><small>A faturar</small><b>{fmtCurto(p.aFaturar)}</b></button>
+            <div><small>Desconto</small><b>{fmtPct(p.descontoPct)}</b><small>{fmtCurto(p.descontoAno)}</small></div>
+          </div>
+        )}
+
+        {!p.semBudget && (
+          <section class="card">
+            <h3>Mês a mês <small>R$ mil</small></h3>
+            <div class="leg"><span><i style="background:var(--vd)" />Vendido {ANO}</span><span><i style="background:var(--ghost)" />Budget</span><span><i class="tr" style="background:var(--mk)" />2026</span></div>
+            <Grafico key={p.mesRef} p={p} />
+            {p.projecao !== null && p.realizadoAno > 0 && <div class="tip" id="projecao">No seu ritmo, o ano fecha em <b>{fmtCurto(p.projecao)}</b>, {fmtInt(p.projecaoPct ?? 0)}% da meta</div>}
+            <button class="lnk" onClick={() => ir('mais/budget')}>Editar budget e histórico</button>
+          </section>
+        )}
+
+        {itens.length > 0 && !vazio && (
+          <>
+            <div style="margin-top:14px"><Seg opcoes={[['parceiro', 'Parceiros'], ['linha', 'Linhas']]} valor={visao} onChange={setVisao} /></div>
+            <section class="card" id="ranking" style="padding-top:6px;padding-bottom:8px">
+              {itens.map((i) => <LinhaRitmo key={i.nome} i={i} onClick={i.id ? () => ir('parceiro/' + i.id) : undefined} />)}
+            </section>
+            {!p.preInicio && !p.semBudget && <p class="nota">O traço marca o esperado até {fmtDiaMes(p.ref)}. Abaixo do ritmo é quem está com menos de 70% do esperado.</p>}
+          </>
+        )}
+      </div>
+    </div>
   )
 }

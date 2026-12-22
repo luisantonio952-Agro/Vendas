@@ -37,6 +37,7 @@ export interface Venda {
   obs: string
   origem: 'manual' | 'importada'
   chave: string // impressão digital p/ evitar duplicar na importação (etapa 4)
+  dataNotaBI?: string // data da nota no BI, quando a venda já foi conferida com a planilha
   criadoEm: number
 }
 export interface Faixa { pct: number; valor: number } // % da meta e R$ por unidade (t, kg ou L)

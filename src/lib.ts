@@ -49,5 +49,30 @@ export function chaveVenda(v: { data: string; parceiroId: number; produtoId: num
   return [v.data, v.parceiroId, v.produtoId, v.quantidade, v.precoDesconto].join('|')
 }
 
-/** Nome para mostrar: "Force MG · Bag 1000 kg". */
-export const nomeProduto = (p?: { nome: string; embalagem?: string }) => (!p ? '—' : p.embalagem ? `${p.nome} · ${p.embalagem}` : p.nome)
+/** Nome para mostrar: "Force MG, Bag 1000 kg". */
+export const nomeProduto = (p?: { nome: string; embalagem?: string }) => (!p ? '—' : p.embalagem ? `${p.nome}, ${p.embalagem}` : p.nome)
+
+// ---------- valores para ler rápido ----------
+const zero = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+/** Valor exato, sem os centavos quando eles são zero. */
+export const fmtR = (v: number) => (Math.abs(Math.round(v * 100) % 100) === 0 ? zero.format(Math.round(v)) : fmtBRL(v))
+const dec = (v: number, n: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: n }).format(v)
+/** Valor resumido em duas partes: ["1,514", "milhão"], ["428", "mil"], ["950", ""]. */
+export function partesValor(v: number, casasMilhao = 2): [string, string] {
+  const a = Math.abs(v)
+  if (a >= 999500) { const t = dec(v / 1e6, casasMilhao); return [t, a / 1e6 < 2 && !t.startsWith('2') ? 'milhão' : 'milhões'] }
+  if (a >= 1000) return [dec(v / 1000, a < 10000 ? 1 : 0), 'mil']
+  return [dec(v, 0), '']
+}
+export const fmtCurto = (v: number, casasMilhao = 2) => { const [n, u] = partesValor(v, casasMilhao); return `R$\u00a0${n}${u ? '\u00a0' + u : ''}` }
+export const fmtDiaMes = (iso: string) => (iso ? `${+iso.slice(8, 10)}\u00a0${MESES_CURTOS[+iso.slice(5, 7) - 1].toLowerCase()}` : '')
+export const difDias = (a: string, b: string) => Math.round((Date.parse(b.slice(0, 10)) - Date.parse(a.slice(0, 10))) / 86400000)
+
+/** De quanto em quanto tempo o parceiro compra, e se passou do normal dele. */
+export function ritmoCompra(datas: string[], hojeIso: string) {
+  const d = [...new Set(datas.filter((x) => x <= hojeIso))].sort()
+  if (d.length === 0) return { ultima: null, diasSem: null, intervalo: null, parou: false }
+  const ultima = d[d.length - 1], diasSem = difDias(ultima, hojeIso)
+  const intervalo = d.length >= 3 ? difDias(d[0], ultima) / (d.length - 1) : null
+  return { ultima, diasSem, intervalo, parou: intervalo !== null ? diasSem > Math.max(20, 2 * intervalo) : diasSem > 60 }
+}

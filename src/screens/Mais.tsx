@@ -1,45 +1,56 @@
 import { useEffect, useState } from 'preact/hooks'
-import { db } from '../db'
+import { db, ANO } from '../db'
 import { ir, useLive } from '../hooks'
-import { Cabecalho, Item } from '../ui'
-import { lerCfg, fmtQuando, proximoHorario, prepararCfg, DIAS_LONGOS } from '../backup'
+import { Atalho, Cabecalho, Seg } from '../ui'
+import { Icone } from '../icones'
+import { fmtCurto } from '../lib'
+import { DIAS_LONGOS, situacaoBackup, type BackupCfg } from '../backup'
+import { aplicarTema, lerTema, type Tema } from '../tema'
+
+const hora = (h: string) => { const [a, b] = h.split(':'); return `${+a}h${b === '00' ? '' : b}` }
+const agenda = (c: BackupCfg) => (!c.ligado ? 'Automático desligado' : c.freq === 'diario' ? `Automático, todo dia às ${hora(c.hora)}` : `Automático, ${c.freq === 'semanal' ? 'toda semana' : 'a cada 15 dias'}, ${DIAS_LONGOS[c.dia]} às ${hora(c.hora)}`)
 
 export function Mais() {
-  const nParc = useLive(() => db.parceiros.where('ativo').equals(1).count(), [])
-  const nProd = useLive(() => db.produtos.where('ativo').equals(1).count(), [])
-  const nCamp = useLive(() => db.campanhas.count(), [])
-  const cfg = useLive(() => lerCfg(), [])
+  const n = useLive(async () => {
+    const b = (await db.budgetMensal.toArray()).filter((x) => x.ano === ANO).reduce((s, x) => s + x.valor, 0)
+    return { parceiros: await db.parceiros.where('ativo').equals(1).count(), produtos: await db.produtos.where('ativo').equals(1).count(), budget: b }
+  }, [])
+  const bkp = useLive(() => situacaoBackup(), [])
+  const [tema, setTema] = useState<Tema>(lerTema())
   const [protegido, setProtegido] = useState<boolean | null>(null)
   useEffect(() => { navigator.storage?.persisted?.().then(setProtegido).catch(() => setProtegido(null)) }, [])
-  const agora = new Date()
-  const hora = (c: NonNullable<typeof cfg>) => `${c.freq === 'diario' ? 'Diário' : c.freq === 'semanal' ? 'Semanal' : 'Quinzenal'}${c.freq === 'diario' ? '' : ', ' + DIAS_LONGOS[c.dia]}, ${c.hora}`
   return (
     <>
-      <Cabecalho titulo="Mais" direita={<span class="d">v1.0</span>} />
+      <Cabecalho titulo="Mais" />
       <div class="main">
-        <button class="btn" style="margin-top:2px" onClick={() => ir('mais/produtos/novo')}>＋ Cadastrar produto</button>
-        {cfg && (cfg.ligado
-          ? <div class="okb" id="faixa-backup">✓ <b>Backup automático ligado</b><br />{hora(cfg)}{cfg.ultimo && cfg.ultimoModo ? ` · último em ${fmtQuando(cfg.ultimo).split(', ').slice(1).join(', ')}` : ''}<br /><span style="font-size:12px">Próximo: {fmtQuando(proximoHorario(prepararCfg(cfg, agora), agora).getTime())}</span></div>
-          : <div class="aviso" id="faixa-backup"><b>Backup automático desligado.</b> Seus dados ficam só neste aparelho.<button class="lnk" onClick={() => ir('mais/backup-auto')}>Ligar o backup automático</button></div>)}
-        <div class="sec">Dados</div>
-        <Item icone="🕗" titulo="Backup automático" sub="Frequência, horário e pasta" onClick={() => ir('mais/backup-auto')} />
-        <Item icone="💾" titulo="Fazer backup agora" sub="Salvar tudo em um arquivo" onClick={() => ir('mais/backup')} />
-        <Item icone="♻️" titulo="Restaurar backup" sub="Voltar dados de um arquivo" onClick={() => ir('mais/restaurar')} />
-        <Item icone="📥" titulo="Importar planilha do BI" sub="Carregar vendas do Excel" onClick={() => ir('mais/importar-bi')} />
-        <Item icone="📤" titulo="Exportar para Excel" sub="Todos os lançamentos" onClick={() => ir('mais/excel')} />
-        <div class="sec">Cadastros</div>
-        <Item icone="📦" titulo="Produtos" sub={`${nProd ?? 0} ativos · cadastrar, editar, desativar`} onClick={() => ir('mais/produtos')} />
-        <Item icone="🤝" titulo="Parceiros" sub={`${nParc ?? 0} ativos`} onClick={() => ir('mais/parceiros')} />
-        <Item icone="🏆" titulo="Campanhas" sub={`${nCamp ?? 0} cadastradas · metas e prêmios dos parceiros`} onClick={() => ir('mais/campanhas')} />
-        <Item icone="🎯" titulo="Budget mensal" sub="Editar metas e histórico" onClick={() => ir('mais/budget')} />
-        <Item icone="📥" titulo="Carregar planilha de budget" sub="Parceiros, metas e histórico (Excel)" onClick={() => ir('mais/importar-budget')} />
+        {bkp && (
+          <div class="blk" id="faixa-backup" style="margin-top:0">
+            <button style="display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left" onClick={() => ir('mais/backup-auto')}>
+              <span><small style="font-size:14px;display:block">{bkp.ok ? 'Seus dados estão protegidos' : 'Seus dados estão só neste celular'}</small><b style="display:block;font-size:20px;font-weight:700;margin-top:2px">{bkp.cfg.ultimoModo ? bkp.curto.replace('Backup', 'Último backup') : 'Nenhum backup feito ainda'}</b></span>
+              <Icone n={bkp.ok ? 'shield-check' : 'shield-alert'} t={36} />
+            </button>
+            <div class="row" style="margin-top:8px;font-size:14px"><button onClick={() => ir('mais/backup-auto')} style="text-align:left;min-height:36px">{agenda(bkp.cfg)}</button><button class="lk" onClick={() => ir('mais/backup')}>Fazer agora</button></div>
+          </div>
+        )}
         <div class="sec">Relatórios</div>
-        <Item icone="📄" titulo="Relatórios em PDF" sub="Fechamento do mês, por parceiro, por linha e produto" onClick={() => ir('mais/relatorios')} />
-        <div class="sec">Este aparelho</div>
-        <div class="card" style="margin-top:0">
-          <div class="ln"><span>Armazenamento protegido</span><b>{protegido === null ? 'sem informação' : protegido ? 'sim' : 'ainda não'}</b></div>
-          <div style="font-size:12.5px;color:#6b6460;line-height:1.4;margin-top:4px">Os dados ficam só neste aparelho. O backup em arquivo é a proteção principal contra perda.</div>
-        </div>
+        <section class="lista"><Atalho icone="file-text" titulo="Relatórios em PDF" sub="Fechamento, parceiro, linha e campanha" onClick={() => ir('mais/relatorios')} /></section>
+        <div class="sec">Cadastros</div>
+        <section class="lista">
+          <Atalho icone="handshake" titulo="Parceiros" sub={`${n?.parceiros ?? 0} ativos`} onClick={() => ir('mais/parceiros')} />
+          <Atalho icone="package" titulo="Produtos" sub={`${n?.produtos ?? 0} ativos`} onClick={() => ir('mais/produtos')} />
+          <Atalho icone="plus" titulo="Cadastrar produto" onClick={() => ir('mais/produtos/novo')} />
+          <Atalho icone="target" titulo="Budget e histórico" sub={n?.budget ? `${fmtCurto(n.budget)} em ${ANO}` : 'Ainda sem budget'} onClick={() => ir('mais/budget')} />
+        </section>
+        <div class="sec">Dados</div>
+        <section class="lista">
+          <Atalho icone="file-down" titulo="Importar planilha do BI" sub="Dá baixa no que faturou e traz vendas novas" onClick={() => ir('mais/importar-bi')} />
+          <Atalho icone="file-down" titulo="Carregar planilha de budget" sub="Parceiros, metas e histórico" onClick={() => ir('mais/importar-budget')} />
+          <Atalho icone="file-up" titulo="Exportar para Excel" sub="Todos os lançamentos" onClick={() => ir('mais/excel')} />
+          <Atalho icone="archive-restore" titulo="Restaurar backup" onClick={() => ir('mais/restaurar')} />
+        </section>
+        <div class="sec">Aparência</div>
+        <Seg opcoes={[['claro', 'Claro'], ['noturno', 'Noturno'], ['auto', 'Igual ao celular']] as [Tema, string][]} valor={tema} onChange={(t) => { setTema(t); aplicarTema(t) }} />
+        <p class="nota" style="margin-top:16px">{protegido === null ? '' : protegido ? 'O Android está protegendo o espaço do app neste celular. ' : 'O Android ainda não garantiu o espaço do app. Mantenha o backup em dia. '}Versão 2.0.</p>
       </div>
     </>
   )

@@ -114,8 +114,23 @@ export function casarParceiro(l: LinhaBI, parceiros: Parceiro[]): DestinoParceir
 }
 
 // ---------- prévia ----------
-export type Situacao = 'nova' | 'ja' | 'nao-considera' | 'devolucao' | 'sem-produto'
-export interface LinhaPrevia { l: LinhaBI; parceiro: DestinoParceiro; produto: ProdutoBI | undefined; situacao: Situacao; valor: number; chave: string }
+/** baixa = já lançada e a faturar (só marca como faturada); parcial = a nota cobre parte da venda lançada. */
+export type Situacao = 'nova' | 'ja' | 'baixa' | 'parcial' | 'nao-considera' | 'devolucao' | 'sem-produto'
+export interface LinhaPrevia { l: LinhaBI; parceiro: DestinoParceiro; produto: ProdutoBI | undefined; situacao: Situacao; valor: number; chave: string; venda?: Venda; quantidade?: number; suspeitas?: Venda[] }
+
+const difDias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
+/** Quantidade da nota na unidade da venda lançada (só t ↔ kg). */
+function qtdNaUnidade(q: number, de: Unidade, para: Unidade): number | null {
+  if (de === para) return q
+  if (de === 't' && para === 'kg') return q * 1000
+  if (de === 'kg' && para === 't') return q / 1000
+  return null
+}
+const igual = (a: number, b: number) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
+/** Quantos dias entre a baixa feita à mão e a nota ainda contam como a mesma venda. */
+const JANELA_FATURADA = 31
+/** O lançamento pode ter sido feito alguns dias depois da nota. */
+const LANCOU_DEPOIS = 10
 
 export function consideraFaturamento(l: LinhaBI): 'sim' | 'nao' | 'bioestacao' | 'indefinida' {
   const c = norm(l.considera)
@@ -124,36 +139,92 @@ export function consideraFaturamento(l: LinhaBI): 'sim' | 'nao' | 'bioestacao' |
   return norm(l.produto).includes('BIOESTACAO') ? 'bioestacao' : 'indefinida'
 }
 
-export function montarPrevia(linhas: LinhaBI[], produtosBI: ProdutoBI[], parceiros: Parceiro[], existentes: Venda[], incluirNaoConsidera: boolean): LinhaPrevia[] {
-  const contagem = new Map<string, number>()
-  for (const v of existentes) contagem.set(v.chave, (contagem.get(v.chave) ?? 0) + 1)
-  const vistos = new Map<string, number>()
+/**
+ * Compara a planilha com o que já foi lançado, sem depender da data (a do BI é a da nota, a do app é a do lançamento).
+ * Cada venda lançada só pode ser usada uma vez. `outras` = linhas em que o usuário disse "é outra venda".
+ */
+export function montarPrevia(linhas: LinhaBI[], produtosBI: ProdutoBI[], parceiros: Parceiro[], existentes: Venda[], incluirNaoConsidera: boolean, outras: ReadonlySet<number> = new Set()): LinhaPrevia[] {
   const novosPorNome = new Map<string, DestinoParceiro>()
-  return linhas.map((l) => {
+  const previa: LinhaPrevia[] = linhas.map((l) => {
     let parceiro = casarParceiro(l, parceiros)
     if (parceiro.novo) { const k = parceiro.nome.toLowerCase(); parceiro = novosPorNome.get(k) ?? (novosPorNome.set(k, parceiro), parceiro) }
     const produto = produtosBI.find((p) => p.chave === norm(l.produto) + '|' + norm(l.un))
-    const valor = l.rob
-    const base = { l, parceiro, produto, valor, chave: '' }
+    const base = { l, parceiro, produto, valor: l.rob, chave: '' }
     if (!(l.vol > 0)) return { ...base, situacao: 'devolucao' as Situacao }
     if (!produto || !produto.incluir) return { ...base, situacao: 'sem-produto' as Situacao }
     const cf = consideraFaturamento(l)
     if ((cf === 'nao' || cf === 'indefinida') && !incluirNaoConsidera) return { ...base, situacao: 'nao-considera' as Situacao }
-    const pid = parceiro.id ?? `n:${parceiro.nome}`
-    const prid = produto.destinoId ?? `n:${produto.chave}`
-    const chave = [l.data, pid, prid, l.vol, Math.round((l.rob / l.vol) * 1e6) / 1e6].join('|')
-    const k = chave
-    vistos.set(k, (vistos.get(k) ?? 0) + 1)
-    const ja = parceiro.id !== null && produto.destinoId !== null && (contagem.get(chaveVenda({ data: l.data, parceiroId: parceiro.id, produtoId: produto.destinoId, quantidade: l.vol, precoDesconto: l.rob / l.vol })) ?? 0) >= vistos.get(k)!
-    return { ...base, chave, situacao: (ja ? 'ja' : 'nova') as Situacao }
+    return { ...base, situacao: 'nova' as Situacao }
   })
+
+  const sobra = new Map<number, number>(existentes.map((v) => [v.id!, v.quantidade])) // quanto de cada venda ainda não foi casado
+  const abertas = () => previa.filter((p) => p.situacao === 'nova' && p.parceiro.id !== null && p.produto!.destinoId !== null)
+  const doMesmo = (p: LinhaPrevia) => existentes.filter((v) => v.parceiroId === p.parceiro.id && v.produtoId === p.produto!.destinoId && sobra.get(v.id!)! > 0)
+  const qtd = (p: LinhaPrevia, v: Venda) => qtdNaUnidade(p.l.vol, unidadeDoBI(p.l.un), v.unidade)
+  const cheia = (p: LinhaPrevia, v: Venda) => { const q = qtd(p, v); return q !== null && igual(q, v.quantidade) && igual(sobra.get(v.id!)!, v.quantidade) }
+  const difPreco = (p: LinhaPrevia, v: Venda) => { const total = v.quantidade * v.precoDesconto; const q = qtd(p, v) ?? 0; return total > 0 ? Math.abs(p.l.rob - q * v.precoDesconto) / total : 1 }
+  const usar = (p: LinhaPrevia, v: Venda, situacao: Situacao) => { const q = qtd(p, v)!; p.situacao = situacao; p.venda = v; p.quantidade = q; sobra.set(v.id!, sobra.get(v.id!)! - q) }
+  const melhor = (p: LinhaPrevia, vs: Venda[], data: (v: Venda) => string) =>
+    vs.sort((a, b) => Math.round(difPreco(p, a) * 200) - Math.round(difPreco(p, b) * 200) || Math.abs(difDias(data(a), p.l.data)) - Math.abs(difDias(data(b), p.l.data)))[0]
+
+  // 1) Já conferida com esta mesma nota: importada antes, ou baixada por uma importação anterior.
+  for (const p of abertas()) {
+    const v = doMesmo(p).find((x) => cheia(p, x) && (x.dataNotaBI ?? (x.origem === 'importada' ? x.data : '')) === p.l.data && difPreco(p, x) < 0.005)
+      ?? doMesmo(p).find((x) => cheia(p, x) && x.dataNotaBI === p.l.data)
+      ?? doMesmo(p).find((x) => cheia(p, x) && x.data === p.l.data && x.faturado === 1 && difPreco(p, x) < 1e-6)
+    if (v) usar(p, v, 'ja')
+  }
+  const livre = (v: Venda) => v.origem === 'manual' && !v.dataNotaBI
+  const lancadaAntes = (p: LinhaPrevia, v: Venda) => difDias(v.data, p.l.data) >= -LANCOU_DEPOIS
+  // 2) Lançada e a faturar, com a mesma quantidade: é só dar baixa.
+  for (const p of abertas()) {
+    if (outras.has(p.l.n)) continue
+    const v = melhor(p, doMesmo(p).filter((x) => livre(x) && x.faturado === 0 && cheia(p, x) && lancadaAntes(p, x)), (x) => x.data)
+    if (v) usar(p, v, 'baixa')
+  }
+  // 3) Lançada e já marcada como faturada à mão, perto da data da nota.
+  for (const p of abertas()) {
+    if (outras.has(p.l.n)) continue
+    const fat = (x: Venda) => x.dataFaturamento ?? x.data
+    const perto = (x: Venda) => Math.min(Math.abs(difDias(fat(x), p.l.data)), Math.abs(difDias(x.data, p.l.data))) <= JANELA_FATURADA
+    const v = melhor(p, doMesmo(p).filter((x) => livre(x) && x.faturado === 1 && cheia(p, x) && lancadaAntes(p, x) && perto(x)), fat)
+    if (v) usar(p, v, 'ja')
+  }
+  // 4) A nota cobre só uma parte da venda lançada: separa a parte faturada, sem mudar o total.
+  for (const p of abertas()) {
+    if (outras.has(p.l.n)) continue
+    const v = melhor(p, doMesmo(p).filter((x) => { const q = qtd(p, x); return livre(x) && x.faturado === 0 && q !== null && q < sobra.get(x.id!)! + 1e-6 && lancadaAntes(p, x) }), (x) => x.data)
+    if (v) usar(p, v, 'parcial')
+  }
+  // 5) Sobrou como nova, mas há venda do mesmo parceiro e produto esperando nota (quantidade diferente): pede conferência.
+  for (const p of abertas()) {
+    const s = doMesmo(p).filter((x) => livre(x) && x.faturado === 0 && lancadaAntes(p, x))
+    if (s.length) p.suspeitas = s
+  }
+  return previa
 }
 
-export interface ResultadoImport { vendas: number; parceiros: number; produtos: number }
+export interface ResultadoImport { vendas: number; parceiros: number; produtos: number; baixas: number }
 export async function aplicarBI(previa: LinhaPrevia[], produtosBI: ProdutoBI[]): Promise<ResultadoImport> {
   const novas = previa.filter((p) => p.situacao === 'nova')
-  let nParc = 0, nProd = 0, nVendas = 0
+  let nParc = 0, nProd = 0, nVendas = 0, nBaixas = 0
   await db.transaction('rw', db.parceiros, db.produtos, db.vendas, async () => {
+    // Vendas já lançadas: marca como faturadas (e lembra a data da nota, para não casar de novo com outra).
+    for (const x of previa) {
+      if (!x.venda || !['ja', 'baixa', 'parcial'].includes(x.situacao)) continue
+      const v = await db.vendas.get(x.venda.id!)
+      if (!v) continue
+      if (x.situacao === 'ja') { if (v.origem === 'manual' && !v.dataNotaBI) await db.vendas.update(v.id!, { dataNotaBI: x.l.data }); continue }
+      const baixa = { faturado: 1 as const, dataFaturamento: x.l.data, dataNotaBI: x.l.data }
+      if (igual(v.quantidade, x.quantidade!)) await db.vendas.update(v.id!, baixa)
+      else {
+        const { id: _id, ...copia } = v
+        const parte = { ...copia, quantidade: x.quantidade! }, resto = { ...copia, quantidade: Math.round((v.quantidade - x.quantidade!) * 1e6) / 1e6 }
+        await db.vendas.update(v.id!, { quantidade: resto.quantidade, chave: chaveVenda(resto) })
+        await db.vendas.add({ ...parte, ...baixa, chave: chaveVenda(parte) })
+      }
+      nBaixas++
+    }
     const idProd = new Map<string, number>()
     for (const p of produtosBI) {
       if (p.destinoId !== null) idProd.set(p.chave, p.destinoId)
@@ -174,12 +245,12 @@ export async function aplicarBI(previa: LinhaPrevia[], produtosBI: ProdutoBI[]):
       const preco = x.l.rob / x.l.vol
       const reg: Venda = {
         data: x.l.data, parceiroId: pid, produtoId, linha: prod.linha, quantidade: x.l.vol, unidade: unidadeDoBI(x.l.un),
-        precoNormal: preco, precoDesconto: preco, faturado: 1, dataFaturamento: x.l.data, obs: '', origem: 'importada',
+        precoNormal: preco, precoDesconto: preco, faturado: 1, dataFaturamento: x.l.data, obs: '', origem: 'importada', dataNotaBI: x.l.data,
         chave: chaveVenda({ data: x.l.data, parceiroId: pid, produtoId, quantidade: x.l.vol, precoDesconto: preco }), criadoEm: Date.now(),
       }
       await db.vendas.add(reg); nVendas++
     }
   })
-  return { vendas: nVendas, parceiros: nParc, produtos: nProd }
+  return { vendas: nVendas, parceiros: nParc, produtos: nProd, baixas: nBaixas }
 }
 export { LINHAS, nomeProduto }

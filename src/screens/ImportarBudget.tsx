@@ -39,14 +39,14 @@ export function ImportarBudget() {
     <>
       <Cabecalho titulo="Carregar budget" voltarPara="mais" />
       <div class="main">
-        <div style="font-size:14px;color:#6b6460;line-height:1.5">Escolha a planilha <b>Budget 2027.xlsx</b>. O app lê as abas "Parceiros" e "Budget mensal" aqui no aparelho, sem internet, e guarda só neste aparelho. Parceiros com o mesmo nome são atualizados; as vendas já lançadas não mudam.</div>
+        <div class="mut" style="margin:0 4px">Escolha a planilha <b>Budget 2027.xlsx</b>. O app lê as abas "Parceiros" e "Budget mensal" aqui no aparelho, sem internet, e guarda só neste aparelho. Parceiros com o mesmo nome são atualizados; as vendas já lançadas não mudam.</div>
         <label class="btn" style="cursor:pointer">Escolher planilha<input type="file" accept=".xlsx,.xlsm,.xls" onChange={escolher} /></label>
         {ocupado && <div class="vazio">Lendo…</div>}
         {erro && <div class="aviso">{erro}</div>}
         {feito && (<><div class="okb">{feito}</div><button class="btn" onClick={() => ir('mais/parceiros')}>Ver parceiros</button></>)}
         {lido && (
           <>
-            <div class="okb">📄 <b>{nomeArq}</b></div>
+            <div class="okb"><b>{nomeArq}</b></div>
             <div class="card">
               <div class="k">O que foi encontrado</div>
               <div class="ln"><span>Parceiros</span><b>{lido.parceiros.length}</b></div>

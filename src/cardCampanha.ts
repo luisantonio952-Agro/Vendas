@@ -1,62 +1,52 @@
 import type { Campanha } from './db'
-import { calcCampanha, FORMA_UN, nomeFaixa } from './campanha'
-import { fmtData, fmtInt, fmtQtd } from './lib'
+import { calcCampanha, FORMA_UN, nomeFaixa, pctMeta } from './campanha'
+import { fmtData, fmtQtd } from './lib'
+import { lavouraSVG } from './lavoura'
 
 type Calc = ReturnType<typeof calcCampanha>
-const W = 1080, H = 1350
+const W = 1080, H = 1350, M = 72, RODAPE = 152
+
+const imagem = (svg: string) => new Promise<HTMLImageElement>((res, rej) => {
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), im = new Image()
+  im.onload = () => { URL.revokeObjectURL(url); res(im) }
+  im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Não consegui desenhar o card.')) }
+  im.src = url
+})
 
 /** Card em imagem para o WhatsApp: só percentuais e quantidade (t, kg ou L). Nenhum valor em R$. */
 export async function cardCampanha(c: Campanha, nomeParceiro: string, r: Calc, mostrarNome = true): Promise<Blob> {
+  await Promise.all([400, 600, 760].map((w) => document.fonts.load(`${w} 40px Archivo`)))
+  const f = r.faturado, un = FORMA_UN[c.forma], pct = pctMeta(f.pct), prox = c.faixas[f.faixa + 1]
+  const alturaLav = 560, lav = await imagem(lavouraSVG(W, alturaLav, f.pct, null))
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H
   const g = cv.getContext('2d')!
-  const F = 'Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
-  const txt = (t: string, x: number, y: number, o: { size?: number; w?: number | string; cor?: string; al?: CanvasTextAlign; esp?: number; op?: number } = {}) => {
-    g.save(); g.font = `${o.w ?? 400} ${o.size ?? 32}px ${F}`; g.fillStyle = o.cor ?? '#fff'; g.textAlign = o.al ?? 'left'; g.globalAlpha = o.op ?? 1
-    ;(g as unknown as { letterSpacing: string }).letterSpacing = `${o.esp ?? 0}px`; g.fillText(t, x, y); g.restore()
+  /** Escreve e, se passar da largura máxima, diminui a letra até caber. Devolve a largura usada. */
+  const txt = (t: string, x: number, y: number, o: { size: number; w?: number; cor?: string; al?: CanvasTextAlign; larg?: FontStretch; esp?: number; max?: number }) => {
+    let size = o.size
+    const armar = () => { g.font = `${o.w ?? 400} ${size}px Archivo, Roboto, sans-serif`; g.fontStretch = (o.larg ?? 'normal') as CanvasFontStretch; g.letterSpacing = `${(o.esp ?? 0) * size}px` }
+    armar()
+    while (o.max && size > 20 && g.measureText(t).width > o.max) { size -= 2; armar() }
+    g.fillStyle = o.cor ?? '#fff'; g.textAlign = o.al ?? 'left'; g.fillText(t, x, y)
+    return g.measureText(t).width
   }
-  const rr = (x: number, y: number, w: number, h: number, rad: number, fill: string, stroke?: string) => {
-    g.beginPath(); g.roundRect(x, y, w, h, rad); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke() }
-  }
-  const f = r.faturado, un = FORMA_UN[c.forma]
-  g.fillStyle = '#163C35'; g.fillRect(0, 0, W, H)
-  g.fillStyle = '#1B4A41'; g.fillRect(0, 0, W, 6)
+  const ceu = g.createLinearGradient(0, 0, 0, 800); ceu.addColorStop(0, '#12342D'); ceu.addColorStop(1, '#245D50')
+  g.fillStyle = ceu; g.fillRect(0, 0, W, H)
+  g.drawImage(lav, 0, H - RODAPE - alturaLav, W, alturaLav)
 
-  txt('ALLTERRA', 70, 120, { size: 46, w: 800, esp: 10 })
-  txt('Vendas 2027', 70, 160, { size: 26, op: 0.8 })
-  txt('Campanha', W - 70, 112, { size: 28, al: 'right', op: 0.85 })
-  if (mostrarNome) txt(nomeParceiro, W - 70, 156, { size: 34, w: 700, al: 'right' })
+  txt('Allterra', M, 116, { size: 50, w: 760, larg: 'expanded' })
+  txt(c.nome.trim() || 'Campanha', W - M, 112, { size: 35, al: 'right', max: 600 })
+  txt(f.faixa < 0 ? 'Campanha em andamento' : `${nomeFaixa(f.faixa)} atingido!`, M, 262, { size: 84, w: 760, larg: 'semi-condensed', esp: -0.015, cor: '#F4C64E', max: W - 2 * M })
+  if (mostrarNome) txt(nomeParceiro, M, 338, { size: 44, w: 600, max: W - 2 * M })
+  const larg = txt(`${pct}%`, M - 8, 612, { size: 290, w: 760, larg: 'condensed', esp: -0.03 })
+  const xq = M + larg + 36
+  txt('da meta faturada', xq, 556, { size: 40, w: 660, max: W - M - xq })
+  txt(`${fmtQtd(Math.round(f.qtd * 10) / 10)} ${un} até agora`, xq, 610, { size: 40, max: W - M - xq })
 
-  const titulo = f.faixa < 0 ? 'Campanha em andamento' : `${nomeFaixa(f.faixa)} atingido!`
-  txt(titulo, 70, 300, { size: 66, w: 800 })
-  txt(`${c.nome.trim() ? c.nome.trim() + ' · ' : ''}${fmtData(c.inicio)} a ${fmtData(c.fim)}`, 70, 352, { size: 30, op: 0.8 })
-
-  txt(`${fmtInt(f.pct)}%`, 70, 590, { size: 230, w: 800 })
-  txt('da meta faturada', 74, 650, { size: 36, op: 0.88 })
-
-  // escala com as faixas
-  const x0 = 70, larg = W - 140, y0 = 730, topo = Math.max(c.faixas[2].pct * 1.1, 100)
-  const px = (p: number) => x0 + Math.min(1, p / topo) * larg
-  rr(x0, y0, larg, 34, 17, 'rgba(255,255,255,0.18)')
-  if (f.pct > 0) rr(x0, y0, Math.max(34, px(f.pct) - x0), 34, 17, '#8FC5A8')
-  c.faixas.forEach((fx, i) => {
-    g.fillStyle = '#fff'; g.fillRect(px(fx.pct) - 2, y0 - 10, 5, 54)
-    const al: CanvasTextAlign = i === 0 ? 'right' : i === 1 ? 'left' : 'center'
-    txt(`${fx.pct}%`, px(fx.pct) + (i === 0 ? -8 : i === 1 ? 8 : 0), y0 + 84, { size: 26, w: 700, al })
-  })
-
-  if (f.faixa >= 0) { rr(70, 905, 360, 72, 20, '#E9C46A'); txt(nomeFaixa(f.faixa), 250, 953, { size: 38, w: 800, cor: '#163C35', al: 'center' }) }
-
-  rr(70, 1010, 940, 190, 24, 'rgba(255,255,255,0.10)')
-  txt('FATURADO', 98, 1058, { size: 24, w: 700, op: 0.8, esp: 1 })
-  txt(`${fmtInt(f.pct)}% da meta`, 98, 1130, { size: 60, w: 800 })
-  txt(f.qtd > 0 ? `${fmtQtd(Math.round(f.qtd * 10) / 10)} ${un}` : `0 ${un}`, 98, 1180, { size: 40, op: 0.92 })
-
-  const prox = f.faixa < 2 ? c.faixas[f.faixa + 1] : null
-  const falta = prox ? Math.max(0, Math.round(prox.pct - f.pct)) : 0
-  txt(prox ? `Falta ${falta}% da meta para o ${nomeFaixa(f.faixa + 1).toLowerCase()}` : 'Meta máxima da campanha atingida', 70, 1262, { size: 34, w: 700 })
-  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(70, 1292, W - 140, 2)
-  txt(`Prazo: ${fmtData(c.fim)}`, 70, 1328, { size: 26, op: 0.8 })
-  txt('Allterra', W - 70, 1328, { size: 26, al: 'right', op: 0.8 })
+  g.fillStyle = '#F4C64E'; g.fillRect(0, H - RODAPE, W, RODAPE)
+  const lp = txt(`Prazo: ${fmtData(c.fim)}`, W - M, H - 62, { size: 34, cor: '#163C35', al: 'right' })
+  const falta = prox ? Math.max(1, Math.ceil(prox.pct - pct)) : 0
+  txt(prox ? `${falta === 1 ? 'Falta' : 'Faltam'} ${falta}% para o ${nomeFaixa(f.faixa + 1).toLowerCase()}` : 'Última faixa atingida', M, H - 62, { size: 41, w: 700, cor: '#163C35', max: W - 2 * M - lp - 30 })
 
   return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Não consegui gerar a imagem.'))), 'image/png'))
 }
+type FontStretch = 'condensed' | 'semi-condensed' | 'normal' | 'expanded'

@@ -1,11 +1,26 @@
 import type { ComponentChildren } from 'preact'
+import { useEffect } from 'preact/hooks'
 import { ir, voltar } from './hooks'
+import { fmtDiaMes, hoje } from './lib'
+import { Icone, type NomeIcone } from './icones'
+import { noturno } from './tema'
+
+/** Pinta a barra de cima do Android com a cor do topo da tela. */
+export function useCorDoTopo(escuro: boolean) {
+  useEffect(() => {
+    const pintar = () => document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? (noturno() ? '#081512' : '#12342D') : noturno() ? '#0E1F1B' : '#F6F3EE')
+    pintar()
+    window.addEventListener('tema', pintar)
+    return () => window.removeEventListener('tema', pintar)
+  }, [escuro])
+}
 
 export function Cabecalho({ titulo, voltarPara, direita }: { titulo: string; voltarPara?: string; direita?: ComponentChildren }) {
+  useCorDoTopo(false)
   return (
     <div class="hdr">
       {voltarPara ? (
-        <button class="back" onClick={() => voltar(voltarPara)}>‹ {titulo}</button>
+        <button class={'back' + (titulo.length > 15 ? ' longo' : '')} onClick={() => voltar(voltarPara)}><Icone n="arrow-left" t={24} />{titulo}</button>
       ) : (
         <span class="t">{titulo}</span>
       )}
@@ -14,22 +29,39 @@ export function Cabecalho({ titulo, voltarPara, direita }: { titulo: string; vol
   )
 }
 
+const ABAS: [string, string, NomeIcone, string][] = [
+  ['painel', 'painel', 'house', 'Início'],
+  ['vendas', 'vendas', 'list', 'Vendas'],
+  ['lancar', 'lancar', 'plus', 'Lançar'],
+  ['campanhas', 'mais/campanhas', 'trophy', 'Campanhas'],
+  ['mais', 'mais', 'menu', 'Mais'],
+]
 export function Navegacao({ aba }: { aba: string }) {
-  const it = [
-    ['lancar', '＋', 'Lançar'],
-    ['painel', '📊', 'Painel'],
-    ['vendas', '📋', 'Vendas'],
-    ['mais', '☰', 'Mais'],
-  ]
   return (
     <nav class="nav">
-      {it.map(([k, ic, nome]) => (
-        <a key={k} href={'#/' + k} class={aba === k ? 'on' : ''}>
-          <i>{ic}</i>
+      {ABAS.map(([k, rota, ic, nome]) => (
+        <a key={k} href={'#/' + rota} class={(k === 'lancar' ? 'add' : '') + (aba === k ? ' on' : '')} aria-current={aba === k ? 'page' : undefined}>
+          {k === 'lancar' ? <b><Icone n={ic} t={28} /></b> : <Icone n={ic} t={24} />}
           {nome}
         </a>
       ))}
     </nav>
+  )
+}
+
+/** Barra de progresso com a marca do esperado até hoje. */
+export function Barra({ pct, marca, baixo }: { pct: number; marca?: number | null; baixo?: boolean }) {
+  return <div class={'bar' + (baixo ? ' low' : '')}><div style={{ width: Math.min(100, Math.max(0, pct)) + '%' }} />{!!marca && marca > 0 && <span class="mk" style={{ left: Math.min(99.5, marca) + '%' }} />}</div>
+}
+
+/** Linha de lista com ícone, texto e seta. */
+export function Atalho({ icone, titulo, sub, onClick }: { icone: NomeIcone; titulo: string; sub?: string; onClick?: () => void }) {
+  return (
+    <button type="button" onClick={onClick}>
+      <Icone n={icone} t={22} />
+      <div class="tx"><b>{titulo}</b>{sub && <small>{sub}</small>}</div>
+      {onClick && <Icone n="chevron-right" t={18} />}
+    </button>
   )
 }
 
@@ -59,7 +91,7 @@ export function Seg<T extends string>({ opcoes, valor, onChange }: { opcoes: [T,
 
 export function Interruptor({ rotulo, ligado, onChange }: { rotulo: string; ligado: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" class="tog" onClick={() => onChange(!ligado)}>
+    <button type="button" class="tog" role="switch" aria-checked={ligado} onClick={() => onChange(!ligado)}>
       <span>{rotulo}</span>
       <span class={'sw' + (ligado ? ' on' : '')} />
     </button>
@@ -71,7 +103,7 @@ export function Folha({ aberto, fechar, children }: { aberto: boolean; fechar: (
   return (
     <>
       <div class="dim" onClick={fechar} />
-      <div class="sheet" role="dialog">
+      <div class="sheet" role="dialog" aria-modal="true">
         <div class="grab" />
         {children}
       </div>
@@ -79,28 +111,14 @@ export function Folha({ aberto, fechar, children }: { aberto: boolean; fechar: (
   )
 }
 
-export function Item({ icone, titulo, sub, onClick, apagado }: { icone?: string; titulo: string; sub?: string; onClick?: () => void; apagado?: boolean }) {
-  return (
-    <button type="button" class={'item' + (apagado ? ' off' : '')} onClick={onClick}>
-      {icone && <div class="ic">{icone}</div>}
-      <div>
-        <b>{titulo}</b>
-        {sub && <span class="s">{sub}</span>}
-      </div>
-      {onClick && <span class="ar">›</span>}
-    </button>
-  )
-}
-
 export { ir }
 
 /** Campo de data que sempre mostra dd/mm/aaaa; o seletor nativo do Android abre ao tocar. */
 export function CampoData({ valor, onChange, cabecalho, rotulo }: { valor: string; onChange: (v: string) => void; cabecalho?: boolean; rotulo: string }) {
-  const texto = valor ? valor.split('-').reverse().join('/') : 'escolher data'
+  const texto = !valor ? 'escolher data' : cabecalho && valor === hoje() ? `Hoje, ${fmtDiaMes(valor)}` : valor.split('-').reverse().join('/')
   return (
     <label class={cabecalho ? 'd datafield' : 'field datafield'} style="position:relative;cursor:pointer">
-      <span>{cabecalho ? '📅 ' : ''}{texto}</span>
-      {!cabecalho && <span style="color:#8a817b">📅</span>}
+      {cabecalho && <Icone n="calendar" t={17} />}<span>{texto}</span>{!cabecalho && <Icone n="calendar" t={20} />}
       <input type="date" value={valor} aria-label={rotulo} onInput={(e) => onChange((e.target as HTMLInputElement).value)}
         style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer" />
     </label>

@@ -39,7 +39,7 @@ export function EditorProduto({ id, linhaInicial, onSalvo }: { id: number | null
       <div class="lbl">Unidade padrão</div>
       <Seg opcoes={[['t', 't (tonelada)'], ['kg', 'kg'], ['L', 'L'], ['un', 'un']] as [Unidade, string][]} valor={unidade} onChange={setUnidade} />
       {id && <Interruptor rotulo="Ativo" ligado={ativo} onChange={setAtivo} />}
-      {id && <div style="font-size:12.5px;color:#6b6460;margin-top:6px;line-height:1.4">Desativar tira o produto da lista de lançamento, mas mantém as vendas já lançadas.</div>}
+      {id && <div class="mut" style="margin-top:6px;line-height:1.4">Desativar tira o produto da lista de lançamento, mas mantém as vendas já lançadas.</div>}
       {erro && <div class="aviso">{erro}</div>}
       <button class="btn" onClick={salvar}>{id ? 'Salvar' : 'Cadastrar produto'}</button>
     </>

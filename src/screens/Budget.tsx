@@ -41,8 +41,8 @@ export function BudgetMensal() {
       <div class="main">
         {!temAlgo && <div class="aviso">Ainda não há budget neste aparelho. <button class="lnk" style="margin-top:4px" onClick={() => ir('mais/importar-budget')}>Carregar planilha de budget</button></div>}
         {temAlgo && (difs.length === 0
-          ? <div class="okb"><b>✓ A soma bate</b><br />Meses e parceiros: {fmtBRL(totalGeral)}</div>
-          : <div class="aviso"><b>⚠ A soma não bate</b>{difs.map((x) => <div key={x.l}>{x.l}: meses {fmtBRL(x.meses)} · parceiros {fmtBRL(x.parc)} <b>({x.meses > x.parc ? '+' : '−'}{fmtBRL(Math.abs(x.meses - x.parc))})</b></div>)}</div>)}
+          ? <div class="okb"><b>A soma bate</b><br />Meses e parceiros: {fmtBRL(totalGeral)}</div>
+          : <div class="aviso"><b>A soma não bate</b>{difs.map((x) => <div key={x.l}>{x.l}: meses {fmtBRL(x.meses)}, parceiros {fmtBRL(x.parc)} <b>({x.meses > x.parc ? '+' : '−'}{fmtBRL(Math.abs(x.meses - x.parc))})</b></div>)}</div>)}
         <div style="margin:12px 0 10px"><Seg opcoes={[['budget', 'Budget 2027'], ['historico', 'Histórico 2025/26']]} valor={aba} onChange={setAba} /></div>
 
         {aba === 'budget' ? (
@@ -72,7 +72,7 @@ export function BudgetMensal() {
             </tbody>
           </table>
         )}
-        <div style="font-size:12.5px;color:#6b6460;margin-top:8px;line-height:1.4">Toque num valor para editar (em R$ mil). {aba === 'historico' ? 'O histórico serve só de comparação no gráfico.' : 'A linha Total fica marrom quando a soma dos meses não bate com a dos parceiros.'}</div>
+        <div class="mut" style="margin-top:8px;line-height:1.4">Toque num valor para editar (em R$ mil). {aba === 'historico' ? 'O histórico serve só de comparação no gráfico.' : 'A linha Total fica marrom quando a soma dos meses não bate com a dos parceiros.'}</div>
       </div>
     </>
   )

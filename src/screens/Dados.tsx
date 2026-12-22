@@ -85,12 +85,12 @@ export function BackupAuto() {
         <input class="field" type="time" aria-label="Horário" value={cfg.hora} onInput={(e) => atualiza({ hora: (e.target as HTMLInputElement).value || '20:00' })} />
         <div class="lbl">Pasta no celular</div>
         {temSeletorDePasta()
-          ? <button class="field" style="width:100%;text-align:left;display:flex;justify-content:space-between" onClick={trocarPasta}><span>{pasta || 'Nenhuma pasta escolhida'}</span><small style="color:#8a817b">{pasta ? 'Trocar' : 'Escolher'}</small></button>
+          ? <button class="field" style="width:100%;text-align:left;display:flex;justify-content:space-between" onClick={trocarPasta}><span>{pasta || 'Nenhuma pasta escolhida'}</span><small style="color:var(--mut)">{pasta ? 'Trocar' : 'Escolher'}</small></button>
           : <div class="aviso">Este navegador não deixa o app escolher uma pasta. O backup será feito pelo botão Compartilhar (Drive, WhatsApp…).</div>}
         <div class="lbl">Guardar os últimos</div>
         <div class="fchips">{[3, 7, 14, 30].map((n) => <button key={n} class={'fc' + (cfg.manter === n ? ' on' : '')} onClick={() => atualiza({ manter: n })}>{n}</button>)}</div>
         <div class="okb" id="status-backup">
-          {cfg.ultimo && cfg.ultimoModo ? <>✓ Último: {fmtQuando(cfg.ultimo)}{cfg.ultimoLocal ? ` · ${cfg.ultimoLocal}` : ''}<br /></> : <>Ainda não há backup feito.<br /></>}
+          {cfg.ultimo && cfg.ultimoModo ? <>Último: {fmtQuando(cfg.ultimo)}{cfg.ultimoLocal ? `, ${cfg.ultimoLocal}` : ''}<br /></> : <>Ainda não há backup feito.<br /></>}
           {prox ? <>Próximo: {fmtQuando(prox.getTime())}</> : <>Backup automático desligado.</>}
         </div>
         <div class="aviso"><b>Como funciona:</b> o app faz o backup quando você abre depois do horário marcado. Com o app fechado, o Android não deixa um app instalado pela internet rodar sozinho na hora exata.</div>
@@ -113,23 +113,23 @@ export function FazerBackup() {
   const naPasta = async () => {
     const cfg = await lerCfg()
     const h = await lerPasta()
-    if (!h) return setMsg('Nenhuma pasta escolhida. Escolha em Mais › Backup automático.')
+    if (!h) return setMsg('Nenhuma pasta escolhida. Escolha em Mais, Backup automático.')
     if (!(await permissaoPasta(h, true))) return setMsg('O Android não liberou a pasta. Toque de novo ou use Compartilhar.')
     await gravarNaPasta(h, pronto!.nome, pronto!.blob, cfg.manter)
     await registrarFeito(cfg, 'pasta', h.name)
-    setMsg(`✓ Salvo na pasta ${h.name}: ${pronto!.nome}`)
+    setMsg(`Salvo na pasta ${h.name}: ${pronto!.nome}`)
   }
-  const concluiu = async (modo: 'compartilhado' | 'baixado') => { await registrarFeito(await lerCfg(), modo); setMsg(modo === 'baixado' ? '✓ Arquivo baixado no aparelho.' : '✓ Backup compartilhado.') }
+  const concluiu = async (modo: 'compartilhado' | 'baixado') => { await registrarFeito(await lerCfg(), modo); setMsg(modo === 'baixado' ? 'Arquivo baixado no aparelho.' : 'Backup compartilhado.') }
   return (
     <>
       <Cabecalho titulo="Fazer backup" voltarPara="mais" />
       <div class="main">
-        <div style="font-size:14px;color:#6b6460;line-height:1.5">O backup é um arquivo com tudo: vendas, parceiros, produtos, budget e campanhas. Guarde no Drive ou em outro lugar fora do celular.</div>
+        <div class="mut" style="margin:0 4px">O backup é um arquivo com tudo: vendas, parceiros, produtos, budget e campanhas. Guarde no Drive ou em outro lugar fora do celular.</div>
         <button class="btn" onClick={gerar}>Gerar backup agora</button>
         {pronto && (
           <div class="okb" id="backup-pronto" style="margin-top:12px">
             <b>Backup pronto</b>
-            <div style="font-size:12.5px;margin:2px 0 8px;word-break:break-word">{pronto.nome}<br />{pronto.resumo.vendas} vendas · {pronto.resumo.parceiros} parceiros · {pronto.resumo.produtos} produtos · {pronto.resumo.campanhas} campanhas</div>
+            <div style="font-size:14px;margin:2px 0 8px;word-break:break-word">{pronto.nome}<br />{pronto.resumo.vendas} vendas, {pronto.resumo.parceiros} parceiros, {pronto.resumo.produtos} produtos, {pronto.resumo.campanhas} campanhas</div>
             {pasta && <button class="btn" style="margin-top:0" onClick={naPasta}>Salvar na pasta {pasta}</button>}
             <EntregaArquivo blob={pronto.blob} nome={pronto.nome} tipo="application/json" aoConcluir={concluiu} />
           </div>
@@ -163,10 +163,10 @@ export function Restaurar() {
     <>
       <Cabecalho titulo="Restaurar backup" voltarPara="mais" />
       <div class="main">
-        <div style="font-size:14px;color:#6b6460;line-height:1.5">Escolha um arquivo de backup (.json) feito por este app. <b>Os dados atuais serão trocados</b> pelos do arquivo.</div>
+        <div class="mut" style="margin:0 4px">Escolha um arquivo de backup (.json) feito por este app. <b>Os dados atuais serão trocados</b> pelos do arquivo.</div>
         <label class="btn" style="cursor:pointer">Escolher arquivo de backup<input type="file" accept=".json,application/json" onChange={escolher} /></label>
         {erro && <div class="aviso">{erro}</div>}
-        {feito && <><div class="okb" id="msg-restaurado">{feito}</div><button class="btn" onClick={() => ir('painel')}>Ver o painel</button></>}
+        {feito && <><div class="okb" id="msg-restaurado">{feito}</div><button class="btn" onClick={() => ir('painel')}>Ver o início</button></>}
         {r && (
           <>
             <div class="card">
@@ -184,8 +184,8 @@ export function Restaurar() {
       </div>
       <Folha aberto={confirma} fechar={() => setConfirma(false)}>
         <h2>Trocar os dados do aparelho?</h2>
-        <div style="font-size:13px;color:#6b6460;margin-bottom:8px">Tudo que está no aparelho agora será substituído pelo conteúdo do backup. Isso não pode ser desfeito.</div>
-        <button class="btn" style="background:#9b2c2c" onClick={restaurar}>Sim, restaurar</button>
+        <div class="mut" style="margin-bottom:8px">Tudo que está no aparelho agora será substituído pelo conteúdo do backup. Isso não pode ser desfeito.</div>
+        <button class="btn" style="background:var(--perigo);color:#fff" onClick={restaurar}>Sim, restaurar</button>
         <button class="btn2" onClick={() => setConfirma(false)}>Cancelar</button>
       </Folha>
     </>
@@ -222,11 +222,11 @@ export function ExportarExcel() {
     <>
       <Cabecalho titulo="Exportar para Excel" voltarPara="mais" />
       <div class="main">
-        <div style="font-size:14px;color:#6b6460;line-height:1.5">Gera uma planilha com todos os lançamentos: data, parceiro, produto, quantidade, preços, valor, desconto e situação de faturamento.</div>
+        <div class="mut" style="margin:0 4px">Gera uma planilha com todos os lançamentos: data, parceiro, produto, quantidade, preços, valor, desconto e situação de faturamento.</div>
         <button class="btn" disabled={ocupado} onClick={gerar}>{ocupado ? 'Gerando…' : 'Gerar planilha'}</button>
         {pronto && (
           <div class="okb" id="excel-pronto" style="margin-top:12px"><b>Planilha pronta</b>
-            <div style="font-size:12.5px;margin:2px 0 8px;word-break:break-word">{pronto.nome} · {pronto.n} lançamentos</div>
+            <div style="font-size:14px;margin:2px 0 8px;word-break:break-word">{pronto.nome}, {pronto.n} lançamentos</div>
             <EntregaArquivo blob={pronto.blob} nome={pronto.nome} tipo="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
           </div>
         )}
@@ -251,7 +251,7 @@ export function AvisoBackup() {
       const r = await salvarBackupNaPasta(cfg, false).catch(() => ({ ok: false } as { ok: boolean; local?: string; nome?: string }))
       if (r.ok) {
         await registrarFeito(cfg, 'pasta', r.local)
-        setToast(`✓ Backup automático feito · ${fmtQuando(Date.now())} · salvo em ${r.local}`)
+        setToast(`Backup automático feito, ${fmtQuando(Date.now())}, salvo em ${r.local}`)
         setTimeout(() => setToast(''), 9000)
       } else setAtrasadoSheet(cfg)
     } finally { rodando.current = false }
@@ -269,7 +269,7 @@ export function AvisoBackup() {
     if (!atrasadoSheet) return
     try {
       const r = await salvarBackupNaPasta(atrasadoSheet, true)
-      if (r.ok) { await registrarFeito(atrasadoSheet, 'pasta', r.local); setAtrasadoSheet(null); setToast(`✓ Backup automático feito · salvo em ${r.local}`); setTimeout(() => setToast(''), 9000) }
+      if (r.ok) { await registrarFeito(atrasadoSheet, 'pasta', r.local); setAtrasadoSheet(null); setToast(`Backup automático feito, salvo em ${r.local}`); setTimeout(() => setToast(''), 9000) }
     } catch { /* continua aberto */ }
   }
   const [arq, setArq] = useState<{ blob: Blob; nome: string } | null>(null)
@@ -280,8 +280,8 @@ export function AvisoBackup() {
     <>
       {toast && <div class="okb" id="toast-backup" style="position:fixed;top:8px;left:50%;transform:translateX(-50%);width:calc(100% - 24px);max-width:496px;z-index:40;box-shadow:0 6px 18px rgba(0,0,0,.2)">{toast}</div>}
       <Folha aberto={!!atrasadoSheet} fechar={() => { setAdiado(Date.now() + 3600000); setAtrasadoSheet(null); setArq(null) }}>
-        <h2>⏰ Backup atrasado</h2>
-        <div style="font-size:14px;color:#4b4541;margin:6px 0 10px;line-height:1.45">Estava marcado para {atrasadoSheet ? (atrasadoSheet.freq === 'diario' ? 'todo dia' : DIAS[atrasadoSheet.dia]) : ''}, às {atrasadoSheet?.hora}. {temPasta ? 'O Android pediu para você liberar a pasta de novo. Toque abaixo para salvar agora.' : 'Nenhuma pasta foi escolhida. Compartilhe o arquivo para guardar fora do celular.'}</div>
+        <h2>Backup atrasado</h2>
+        <div class="mut" style="margin:6px 0 10px;line-height:1.45">Estava marcado para {atrasadoSheet ? (atrasadoSheet.freq === 'diario' ? 'todo dia' : DIAS[atrasadoSheet.dia]) : ''}, às {atrasadoSheet?.hora}. {temPasta ? 'O Android pediu para você liberar a pasta de novo. Toque abaixo para salvar agora.' : 'Nenhuma pasta foi escolhida. Compartilhe o arquivo para guardar fora do celular.'}</div>
         {temPasta && <button class="btn" onClick={salvarAgora}>Salvar na pasta</button>}
         {!arq && <button class="btn2" onClick={prepararCompartilhar}>Gerar arquivo para compartilhar</button>}
         {arq && <EntregaArquivo blob={arq.blob} nome={arq.nome} tipo="application/json" aoConcluir={async (m) => { await registrarFeito(await lerCfg(), m); setAtrasadoSheet(null); setArq(null) }} />}

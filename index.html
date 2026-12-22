@@ -2,10 +2,13 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#163C35" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <script>
+    try { var t = localStorage.getItem('tema') || 'claro'; document.documentElement.dataset.tema = t === 'noturno' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'noturno' : 'claro' } catch (e) {}
+  </script>
   <title>Vendas Allterra</title>
 </head>
 <body>

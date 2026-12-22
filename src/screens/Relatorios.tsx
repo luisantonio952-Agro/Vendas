@@ -8,16 +8,16 @@ import { calcFechamento, calcLinhaProduto, calcParceiro, calcRelCampanha, pdfCam
 type Tipo = 'fechamento' | 'parceiro' | 'linha' | 'campanha'
 interface Pronto { nome: string; blob: Blob; url: string }
 
-export function Relatorios() {
+export function Relatorios({ tipoInicial, idInicial }: { tipoInicial?: string; idInicial?: number }) {
   const dados = useLive(async () => {
     const [vendas, parceiros, produtos, budgetMensal, rod, campanhas] = await Promise.all([db.vendas.toArray(), db.parceiros.toArray(), db.produtos.toArray(), db.budgetMensal.toArray(), db.config.get('rodapeRelatorio'), db.campanhas.toArray()])
     return { vendas, parceiros, produtos, budgetMensal, campanhas, rodape: (rod?.valor as string) ?? '' }
   }, [])
   const h = hoje()
-  const [tipo, setTipo] = useState<Tipo>('fechamento')
+  const [tipo, setTipo] = useState<Tipo>(tipoInicial === 'parceiro' || tipoInicial === 'campanha' ? tipoInicial : 'fechamento')
   const [mes, setMes] = useState<number | null>(null)
-  const [campanhaId, setCampanhaId] = useState<number | ''>('')
-  const [parceiroId, setParceiroId] = useState<number | ''>('')
+  const [campanhaId, setCampanhaId] = useState<number | ''>(tipoInicial === 'campanha' ? (idInicial ?? '') : '')
+  const [parceiroId, setParceiroId] = useState<number | ''>(tipoInicial === 'parceiro' ? (idInicial ?? '') : '')
   const [inicio, setInicio] = useState(`${ANO}-01-01`)
   const [fim, setFim] = useState(h.startsWith(String(ANO)) ? h : `${ANO}-12-31`)
   const [rodape, setRodape] = useState<string | null>(null)
@@ -67,12 +67,12 @@ export function Relatorios() {
       <Cabecalho titulo="Relatórios" voltarPara="mais" />
       <div class="main">
         <div class="lbl" style="margin-top:4px">Relatório</div>
-        <Seg opcoes={[['fechamento', 'Fechamento'], ['parceiro', 'Parceiro'], ['linha', 'Linha/produto'], ['campanha', 'Campanha']] as [Tipo, string][]} valor={tipo} onChange={(t) => { setTipo(t); setPronto(null); setErro('') }} />
+        <Seg opcoes={[['fechamento', 'Fechamento'], ['parceiro', 'Parceiro'], ['linha', 'Linha'], ['campanha', 'Campanha']] as [Tipo, string][]} valor={tipo} onChange={(t) => { setTipo(t); setPronto(null); setErro('') }} />
         {tipo === 'campanha' && <>
           <div class="lbl">Campanha</div>
           <select class="field" value={String(campanhaId)} onChange={(e) => { setCampanhaId(Number((e.target as HTMLSelectElement).value) || ''); setPronto(null); setErro('') }}>
             <option value="">Escolher campanha</option>
-            {dados.campanhas.map((c) => <option key={c.id} value={c.id}>{(dados.parceiros.find((p) => p.id === c.parceiroId)?.nome ?? '—') + (c.nome.trim() ? ' · ' + c.nome.trim() : '')}</option>)}
+            {dados.campanhas.map((c) => <option key={c.id} value={c.id}>{(dados.parceiros.find((p) => p.id === c.parceiroId)?.nome ?? '—') + (c.nome.trim() ? ', ' + c.nome.trim() : '')}</option>)}
           </select>
         </>}
         {(tipo === 'fechamento' || tipo === 'linha') && <>
@@ -94,18 +94,18 @@ export function Relatorios() {
           </div>
         </>}
         <div class="lbl">Assinatura no rodapé (opcional)</div>
-        <input class="field" value={rod} onInput={(e) => setRodape((e.target as HTMLInputElement).value)} placeholder="Ex.: seu nome · cargo" />
+        <input class="field" value={rod} onInput={(e) => setRodape((e.target as HTMLInputElement).value)} placeholder="Ex.: seu nome e cargo" />
         {erro && <div class="aviso">{erro}</div>}
         <button class="btn" onClick={gerar} disabled={gerando}>{gerando ? 'Gerando…' : 'Gerar PDF'}</button>
         {pronto && (
           <div class="okb" id="pdf-pronto" style="margin-top:12px">
-            <b>PDF pronto</b><div style="font-size:12.5px;color:#4b4541;margin:2px 0 8px;word-break:break-word">{pronto.nome}</div>
+            <b>PDF pronto</b><div class="mut" style="margin:2px 0 8px;word-break:break-word">{pronto.nome}</div>
             {podeCompartilhar && <button class="btn" style="margin-top:0" onClick={compartilhar}>Compartilhar (WhatsApp, e-mail…)</button>}
-            <a class="btn2" style="display:block;text-decoration:none" href={pronto.url} target="_blank" rel="noopener">Abrir para ver</a>
+            <a class="btn2" href={pronto.url} target="_blank" rel="noopener">Abrir para ver</a>
             <button class="btn2" onClick={baixar}>Baixar no aparelho</button>
           </div>
         )}
-        <div class="nota" style="margin-top:10px">O PDF é gerado aqui no aparelho, sem internet. O realizado conta o valor com desconto na data do lançamento.</div>
+        <div class="nota" style="margin-top:10px">O PDF é gerado aqui no aparelho, sem internet. O vendido conta o valor com desconto na data do lançamento.</div>
       </div>
     </>
   )

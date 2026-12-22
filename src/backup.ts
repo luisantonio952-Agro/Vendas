@@ -132,3 +132,14 @@ export const fmtQuando = (ts: number) => {
   const d = new Date(ts)
   return `${DIAS_LONGOS[d.getDay()][0].toUpperCase()}${DIAS_LONGOS[d.getDay()].slice(1)}${d.getDay() === 0 || d.getDay() === 6 ? '' : '-feira'}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, às ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+
+/** Resumo curto da proteção dos dados, para o topo do Início e o menu Mais. */
+export async function situacaoBackup(agora = new Date()): Promise<{ ok: boolean; curto: string; cfg: BackupCfg }> {
+  const cfg = await lerCfg()
+  if (!cfg.ultimo || !cfg.ultimoModo) return { ok: false, curto: 'Sem backup', cfg }
+  const d = new Date(cfg.ultimo), dia = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 86400000
+  const dias = dia(agora) - dia(d)
+  const hora = `${d.getHours()}h${d.getMinutes() ? pad(d.getMinutes()) : ''}`
+  const curto = dias <= 0 ? `Backup hoje, ${hora}` : dias === 1 ? `Backup ontem, ${hora}` : `Backup há ${dias} dias`
+  return { ok: cfg.ligado ? !atrasado(cfg, agora) : dias <= 7, curto, cfg }
+}

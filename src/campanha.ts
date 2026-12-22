@@ -51,3 +51,5 @@ export function calcCampanha(c: Campanha, vendas: Venda[]) {
 
 export const encerrada = (c: Campanha, hojeIso: string) => c.fim < hojeIso
 export const nomeFaixa = (i: number) => (i < 0 ? 'Abaixo do start' : NOMES_FAIXA[i])
+/** % da meta para mostrar: sempre arredondado para baixo, para nunca mostrar 100% antes de atingir. */
+export const pctMeta = (p: number) => Math.floor(p + 1e-6)
