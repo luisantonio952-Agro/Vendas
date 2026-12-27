@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { db, ANO } from '../db'
 import { useLive } from '../hooks'
+import { abrirArquivo, APK, guardarNoCelular, NOME_PASTA } from '../nativo'
 import { Cabecalho, CampoData, Seg } from '../ui'
 import { MESES, hoje } from '../lib'
 import { calcFechamento, calcLinhaProduto, calcParceiro, calcRelCampanha, pdfCampanha, pdfFechamento, pdfLinhaProduto, pdfParceiro } from '../relatorios'
@@ -60,7 +61,10 @@ export function Relatorios({ tipoInicial, idInicial }: { tipoInicial?: string; i
   const arquivo = () => (pronto ? new File([pronto.blob], pronto.nome, { type: 'application/pdf' }) : null)
   const podeCompartilhar = !!pronto && typeof navigator.canShare === 'function' && navigator.canShare({ files: [arquivo()!] })
   const compartilhar = async () => { try { await navigator.share({ files: [arquivo()!], title: pronto!.nome }) } catch { /* cancelado */ } }
-  const baixar = () => { const a = document.createElement('a'); a.href = pronto!.url; a.download = pronto!.nome; a.click() }
+  const [guardou, setGuardou] = useState('')
+  const baixar = async () => {
+    if (APK) { try { await guardarNoCelular(pronto!.blob, pronto!.nome); setGuardou(pronto!.nome) } catch (e) { setErro('Não consegui guardar: ' + (e as Error).message) } return }
+    const a = document.createElement('a'); a.href = pronto!.url; a.download = pronto!.nome; a.click() }
 
   return (
     <>
@@ -101,8 +105,10 @@ export function Relatorios({ tipoInicial, idInicial }: { tipoInicial?: string; i
           <div class="okb" id="pdf-pronto" style="margin-top:12px">
             <b>PDF pronto</b><div class="mut" style="margin:2px 0 8px;word-break:break-word">{pronto.nome}</div>
             {podeCompartilhar && <button class="btn" style="margin-top:0" onClick={compartilhar}>Compartilhar (WhatsApp, e-mail…)</button>}
-            <a class="btn2" href={pronto.url} target="_blank" rel="noopener">Abrir para ver</a>
-            <button class="btn2" onClick={baixar}>Baixar no aparelho</button>
+            {APK ? <button class="btn2" onClick={() => abrirArquivo(pronto.blob, pronto.nome).catch(() => setErro('Não achei um leitor de PDF neste celular. Use Compartilhar.'))}>Abrir para ver</button>
+              : <a class="btn2" href={pronto.url} target="_blank" rel="noopener">Abrir para ver</a>}
+            <button class="btn2" onClick={baixar}>{APK ? 'Guardar no celular' : 'Baixar no aparelho'}</button>
+            {guardou === pronto.nome && <p class="nota">Guardado em {NOME_PASTA}</p>}
           </div>
         )}
         <div class="nota" style="margin-top:10px">O PDF é gerado aqui no aparelho, sem internet. O vendido conta o valor com desconto na data do lançamento.</div>

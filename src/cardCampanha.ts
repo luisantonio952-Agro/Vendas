@@ -51,6 +51,9 @@ export async function cardCampanha(c: Campanha, nomeParceiro: string, r: Calc, m
   const falta = prox ? Math.max(1, Math.ceil(prox.pct - pct)) : 0
   txt(prox ? `${falta === 1 ? 'Falta' : 'Faltam'} ${falta}% para o ${nomeFaixa(f.faixa + 1).toLowerCase()}` : 'Última faixa atingida', M, H - base, { size: 41, w: 700, cor: '#163C35', max: W - 2 * M - lp - 30 })
 
-  return await new Promise<Blob>((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Não consegui gerar a imagem.'))), 'image/png'))
+  // toBlob espera o aparelho ficar ocioso e chegou a levar 16 s no Android 17; toDataURL sai na hora.
+  const b64 = cv.toDataURL('image/png').split(',')[1]
+  if (!b64) throw new Error('Não consegui gerar a imagem.')
+  return new Blob([Uint8Array.from(atob(b64), (x) => x.charCodeAt(0))], { type: 'image/png' })
 }
 type FontStretch = 'condensed' | 'semi-condensed' | 'normal' | 'expanded'

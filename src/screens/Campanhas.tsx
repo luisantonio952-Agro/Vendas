@@ -218,7 +218,7 @@ export function DetalheCampanha({ id }: { id: number }) {
             </section>
           )}
           {l.foraDaForma > 0 && <div class="aviso">{l.foraDaForma} {l.foraDaForma === 1 ? 'venda está' : 'vendas estão'} em unidade que não dá para somar em {un} (conta no valor em R$, mas não na quantidade).</div>}
-          <div class="two"><button class="btn" id="btn-card" onClick={abrirCard}><Icone n="image" t={20} />Card</button><button class="btn2" onClick={() => ir('mais/relatorios/campanha/' + id)}><Icone n="file-text" t={20} />PDF</button></div>
+          <div class="two"><button class="btn" id="btn-card" disabled={gerando} onClick={abrirCard}><Icone n="image" t={20} />{gerando ? 'Gerando…' : 'Card'}</button><button class="btn2" onClick={() => ir('mais/relatorios/campanha/' + id)}><Icone n="file-text" t={20} />PDF</button></div>
           <button class="lnk" onClick={() => setLista(!lista)}>{lista ? 'Esconder vendas' : `Ver vendas da campanha (${vendasC.length})`}</button>
           {lista && vendasC.length > 0 && <section class="cartao" id="vendas-campanha">{vendasC.map((v) => (
             <div class="vd" key={v.id}><button class="ab" onClick={() => ir('lancar/editar/' + v.id)}>

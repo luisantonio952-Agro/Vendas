@@ -1,9 +1,10 @@
 import { db, type Config } from './db'
+import { APK, guardarBackup, NOME_PASTA_BACKUP } from './nativo'
 
 export const PREFIXO = 'Backup Vendas Allterra '
 const TABELAS = ['parceiros', 'produtos', 'vendas', 'budgetMensal', 'historico', 'campanhas', 'oportunidades', 'projetosMicrogeo', 'prospects', 'planoAcao'] as const
 /** Chaves de configuração que só fazem sentido neste aparelho e não vão para o arquivo. */
-const CONFIG_LOCAL = ['pastaBackup', 'meuWhatsApp']
+const CONFIG_LOCAL = ['pastaBackup', 'meuWhatsApp', 'avisoResumo']
 
 export interface Backup { app: 'vendas-allterra'; versao: 1; criadoEm: string; dados: Record<string, unknown[]>; config: Config[] }
 
@@ -104,7 +105,10 @@ export const gravarCfg = (c: BackupCfg) => db.config.put({ chave: 'backupAuto', 
 // ---------- pasta (File System Access) ----------
 type Pasta = FileSystemDirectoryHandle & { queryPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState>; requestPermission?: (o: { mode: 'readwrite' }) => Promise<PermissionState> }
 export const temSeletorDePasta = () => typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function'
-export async function lerPasta(): Promise<Pasta | null> { return ((await db.config.get('pastaBackup'))?.valor as Pasta) ?? null }
+export async function lerPasta(): Promise<Pasta | null> {
+  if (APK) return { name: NOME_PASTA_BACKUP } as Pasta // no aplicativo a pasta é fixa e não precisa de permissão
+  return ((await db.config.get('pastaBackup'))?.valor as Pasta) ?? null
+}
 export async function escolherPasta(): Promise<Pasta> {
   const h = (await (window as unknown as { showDirectoryPicker: (o: object) => Promise<Pasta> }).showDirectoryPicker({ id: 'backup-vendas', mode: 'readwrite' }))
   await db.config.put({ chave: 'pastaBackup', valor: h })
@@ -119,6 +123,7 @@ export async function permissaoPasta(h: Pasta, pedir: boolean): Promise<boolean>
   return false
 }
 export async function gravarNaPasta(h: Pasta, nome: string, blob: Blob, manter: number): Promise<void> {
+  if (APK) return guardarBackup(blob, nome, PREFIXO, manter)
   const arq = await h.getFileHandle(nome, { create: true })
   const w = await arq.createWritable(); await w.write(blob); await w.close()
   const nomes: string[] = []
