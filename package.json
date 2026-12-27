@@ -1,7 +1,7 @@
 {
   "name": "vendas-allterra",
   "private": true,
-  "version": "2.2.1",
+  "version": "2.2.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,7 +19,7 @@
     "dexie": "^4.4.7",
     "jspdf": "^4.2.1",
     "preact": "^11.3.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
